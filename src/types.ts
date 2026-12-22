@@ -27,8 +27,28 @@ export interface User {
   phone?: string;
   barNumber?: string; // For advocates
   department?: string;
+  password?: string;
   createdAt: string;
 }
+
+export type ModuleKey =
+  | "dashboard"
+  | "cases"
+  | "agreements"
+  | "clients"
+  | "documents"
+  | "billing"
+  | "calendar"
+  | "ai"
+  | "messenger"
+  | "memos"
+  | "performance"
+  | "leaves"
+  | "audit"
+  | "settings"
+  | "staff";
+
+export type RolePermissions = Record<string, Record<ModuleKey, boolean>>;
 
 export type CaseStatus = "OPEN" | "UNDER_REVIEW" | "AWAITING_HEARING" | "IN_COURT" | "CLOSED" | "ARCHIVED";
 export type CasePriority = "LOW" | "MEDIUM" | "HIGH" | "URGENT";
@@ -113,6 +133,8 @@ export interface DocumentPlacement {
   yPct: number;
   widthPct: number;
   heightPct: number;
+  signerId?: string;
+  signerName?: string;
 }
 
 export interface FirmSettings {
@@ -127,7 +149,7 @@ export interface Document {
   caseId?: string;
   caseTitle?: string;
   name: string;
-  category: "CONTRACT" | "PLEADING" | "EVIDENCE" | "COURT_ORDER" | "INVOICE" | "OPINION" | "RECEIPT" | "MARRIAGE" | "BIRTH_CERTIFICATE" | "SUCCESSION_DOCUMENT" | "GAZETTE_NOTICE" | "LAND_SHARE_DOCUMENT" | "ALLOTMENT";
+  category: "CONTRACT" | "PLEADING" | "EVIDENCE" | "COURT_ORDER" | "INVOICE" | "OPINION" | "RECEIPT" | "TITLE" | "MARRIAGE" | "BIRTH_CERTIFICATE" | "DEATH_CERTIFICATE" | "SUCCESSION_DOCUMENT" | "GAZETTE_NOTICE" | "ALLOTMENT" | "LAND_SHARE_DOCUMENT";
   fileType: string;
   size: number; // in bytes
   uploadedBy: string;
@@ -148,6 +170,28 @@ export interface Document {
   priority?: CasePriority;
   valueAmount?: number;
   courtName?: string;
+}
+
+export type SignatureRequestStatus = "PENDING" | "COMPLETED" | "CANCELLED" | "DECLINED" | "EXPIRED";
+
+export interface SignatureRequest {
+  id: string;
+  token: string;
+  documentId: string;
+  documentName: string;
+  requesterId: string;
+  requesterName: string;
+  signeeId: string;
+  signeeName: string;
+  signeeEmail: string;
+  status: SignatureRequestStatus;
+  message?: string;
+  signUrl: string;
+  createdAt: string;
+  expiresAt?: string;
+  signedAt?: string | null;
+  cancelledAt?: string;
+  document?: Document | null;
 }
 
 export interface CalendarEvent {
@@ -336,6 +380,7 @@ export type ClientDocumentType =
   | "BOARD_RESOLUTION"
   | "MOTOR_VEHICLE"
   | "MACHINERY"
+  | "MOTOR_VEHICLE_MACHINERY"
   | "CONVEYANCING"
   | "LEASES"
   | "AGREEMENTS"

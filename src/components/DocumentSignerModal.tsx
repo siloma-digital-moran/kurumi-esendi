@@ -19,7 +19,7 @@ import {
   Upload,
   X
 } from 'lucide-react';
-import { Document, DocumentPlacement, FirmSettings, StampPreset, User, UserRole } from '../types';
+import { Document, DocumentPlacement, FirmSettings, SignatureRequest, StampPreset, User, UserRole } from '../types';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
@@ -36,6 +36,8 @@ interface DocumentSignerModalProps {
   firmSettings: FirmSettings;
   onUpdateFirmSettings: (settings: FirmSettings) => Promise<void> | void;
   initialSigningMode?: boolean;
+  signatureRequest?: SignatureRequest | null;
+  onSignatureRequestSigned?: (updatedDoc: Document, request: SignatureRequest) => void;
   onClose: () => void;
   onSaved: (updatedDoc: Document) => void;
   onLogDownload: (doc: Document) => void;
@@ -99,6 +101,8 @@ export const DocumentSignerModal: React.FC<DocumentSignerModalProps> = ({
   firmSettings,
   onUpdateFirmSettings,
   initialSigningMode = false,
+  signatureRequest = null,
+  onSignatureRequestSigned,
   onClose,
   onSaved,
   onLogDownload,
@@ -108,9 +112,17 @@ export const DocumentSignerModal: React.FC<DocumentSignerModalProps> = ({
   generateMockDocText
 }) => {
   const isSuperAdmin = currentUser?.role === UserRole.SUPER_ADMIN;
+  const isInvitedSigner = Boolean(
+    signatureRequest &&
+    signatureRequest.status === "PENDING" &&
+    signatureRequest.signeeId === currentUser?.id
+  );
+  const canSign = isSuperAdmin || isInvitedSigner;
+  const canEditPlacement = (placement: DocumentPlacement) =>
+    isSuperAdmin || (isInvitedSigner && placement.signerId === currentUser?.id);
 
-  const [signingMode, setSigningMode] = useState<boolean>(Boolean(initialSigningMode && isSuperAdmin));
-  const [mobileToolsOpen, setMobileToolsOpen] = useState<boolean>(Boolean(initialSigningMode && isSuperAdmin));
+  const [signingMode, setSigningMode] = useState<boolean>(Boolean(initialSigningMode && canSign));
+  const [mobileToolsOpen, setMobileToolsOpen] = useState<boolean>(Boolean(initialSigningMode && canSign));
   const [previewMode, setPreviewMode] = useState<"FILE" | "CERTIFICATE">(doc.contentUrl ? "FILE" : "CERTIFICATE");
 
   const [pdfPages, setPdfPages] = useState<RenderedPdfPage[]>([]);
@@ -122,7 +134,8 @@ export const DocumentSignerModal: React.FC<DocumentSignerModalProps> = ({
   const [selectedPlacementId, setSelectedPlacementId] = useState<string | null>(null);
 
   // Super Admin uploaded signature & stamp states
-  const [sessionSignatureUrl, setSessionSignatureUrl] = useState<string>(firmSettings.signatureUrl || "");
+  const [sessionSignatureUrl, setSessionSignatureUrl] = useState<string>(isInvitedSigner ? "" : (firmSettings.signatureUrl || ""));
+  const [typedSignatureName, setTypedSignatureName] = useState<string>(currentUser?.name || "");
   const [selectedStampType, setSelectedStampType] = useState<string>("RECEIVED");
   const [customStampLabel, setCustomStampLabel] = useState<string>("");
   const [activeStampImageUrl, setActiveStampImageUrl] = useState<string>("");
@@ -157,10 +170,10 @@ export const DocumentSignerModal: React.FC<DocumentSignerModalProps> = ({
   }, [doc.id]);
 
   useEffect(() => {
-    if (firmSettings.signatureUrl && !sessionSignatureUrl) {
+    if (!isInvitedSigner && firmSettings.signatureUrl && !sessionSignatureUrl) {
       setSessionSignatureUrl(firmSettings.signatureUrl);
     }
-  }, [firmSettings.signatureUrl]);
+  }, [firmSettings.signatureUrl, isInvitedSigner]);
 
   const savedStamps: StampPreset[] = Array.isArray(firmSettings.stamps) ? firmSettings.stamps : [];
 
@@ -272,7 +285,7 @@ export const DocumentSignerModal: React.FC<DocumentSignerModalProps> = ({
     placement: DocumentPlacement,
     mode: "drag" | "resize"
   ) => {
-    if (!isSuperAdmin || !signingMode) return;
+    if (!canSign || !signingMode || !canEditPlacement(placement)) return;
     e.stopPropagation();
     e.preventDefault();
     const container = pageContainerRefs.current[placement.page];
@@ -298,6 +311,33 @@ export const DocumentSignerModal: React.FC<DocumentSignerModalProps> = ({
   const isPngImageFile = (file: File) =>
     file.type === "image/png" || file.name.toLowerCase().endsWith(".png");
 
+  const createTypedSignatureDataUrl = (): string | null => {
+    const name = typedSignatureName.trim();
+    if (!name) return null;
+    const canvas = document.createElement("canvas");
+    canvas.width = 720;
+    canvas.height = 220;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#0f172a";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = "italic 76px 'Segoe Script', 'Brush Script MT', cursive";
+    ctx.fillText(name, canvas.width / 2, canvas.height / 2, canvas.width - 40);
+    return canvas.toDataURL("image/png");
+  };
+
+  const handleTypedSignature = () => {
+    const dataUrl = createTypedSignatureDataUrl();
+    if (!dataUrl) {
+      setSaveError("Type your full name first to create an electronic signature.");
+      return;
+    }
+    setSessionSignatureUrl(dataUrl);
+    setSaveError("");
+  };
+
   const handleUploadSignatureFile = (file: File) => {
     setSaveError("");
     if (!isPngImageFile(file)) {
@@ -312,10 +352,12 @@ export const DocumentSignerModal: React.FC<DocumentSignerModalProps> = ({
         return;
       }
       setSessionSignatureUrl(dataUrl);
-      onUpdateFirmSettings({
-        ...firmSettings,
-        signatureUrl: dataUrl
-      });
+      if (isSuperAdmin) {
+        onUpdateFirmSettings({
+          ...firmSettings,
+          signatureUrl: dataUrl
+        });
+      }
     };
     reader.readAsDataURL(file);
   };
@@ -360,7 +402,7 @@ export const DocumentSignerModal: React.FC<DocumentSignerModalProps> = ({
   };
 
   const insertSignatureOnPage = async (imgUrl: string) => {
-    if (!imgUrl || !isSuperAdmin) return;
+    if (!imgUrl || !canSign) return;
     setSaveError("");
     let widthPct = 24;
     let heightPct = 10;
@@ -377,13 +419,15 @@ export const DocumentSignerModal: React.FC<DocumentSignerModalProps> = ({
     const newItem: DocumentPlacement = {
       id: "plc_" + Math.random().toString(36).substring(2, 9),
       kind: "SIGNATURE",
-      label: "Advocate Signature",
+      label: isInvitedSigner ? `${currentUser?.name || "Signee"} Signature` : "Advocate Signature",
       imageUrl: imgUrl,
       page: activePage,
       xPct: Math.min(70, 12 + offset),
       yPct: Math.min(82, 68 - offset),
       widthPct,
-      heightPct
+      heightPct,
+      signerId: isInvitedSigner ? currentUser?.id : undefined,
+      signerName: isInvitedSigner ? currentUser?.name : undefined
     };
     setPlacements(prev => [...prev, newItem]);
     setSelectedPlacementId(newItem.id);
@@ -423,6 +467,8 @@ export const DocumentSignerModal: React.FC<DocumentSignerModalProps> = ({
 
   const adjustSelectedSize = (delta: number) => {
     if (!selectedPlacementId) return;
+    const target = placements.find(p => p.id === selectedPlacementId);
+    if (target && !canEditPlacement(target)) return;
     setPlacements(prev =>
       prev.map(p => {
         if (p.id !== selectedPlacementId) return p;
@@ -435,6 +481,8 @@ export const DocumentSignerModal: React.FC<DocumentSignerModalProps> = ({
   };
 
   const removePlacement = (id: string) => {
+    const target = placements.find(p => p.id === id);
+    if (target && !canEditPlacement(target)) return;
     setPlacements(prev => prev.filter(p => p.id !== id));
     if (selectedPlacementId === id) setSelectedPlacementId(null);
   };
@@ -497,9 +545,15 @@ export const DocumentSignerModal: React.FC<DocumentSignerModalProps> = ({
   };
 
   const handleSaveSignedDocument = async () => {
-    if (!currentUser || !isSuperAdmin) return;
-    if (placements.length === 0) {
-      setSaveError("Please upload and place at least one signature or stamp on the document first.");
+    if (!currentUser || !canSign) return;
+
+    const myPlacements = isInvitedSigner
+      ? placements.filter(p => p.kind === "SIGNATURE" && canEditPlacement(p))
+      : placements;
+    if (myPlacements.length === 0) {
+      setSaveError(isInvitedSigner
+        ? "Please create and place your electronic signature on the document first."
+        : "Please upload and place at least one signature or stamp on the document first.");
       return;
     }
 
@@ -513,14 +567,17 @@ export const DocumentSignerModal: React.FC<DocumentSignerModalProps> = ({
         new Set(placements.filter(p => p.kind === "STAMP" && p.label).map(p => p.label as string))
       ).join(", ");
 
-      const res = await fetch(`/api/documents/${doc.id}/sign`, {
+      const endpoint = isInvitedSigner && signatureRequest
+        ? `/api/signature-requests/token/${signatureRequest.token}/sign`
+        : `/api/documents/${doc.id}/sign`;
+      const res = await fetch(endpoint, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'x-user-id': currentUser.id
         },
         body: JSON.stringify({
-          placements,
+          placements: myPlacements,
           stampLabel: stampLabels,
           signedContentUrl
         })
@@ -528,14 +585,20 @@ export const DocumentSignerModal: React.FC<DocumentSignerModalProps> = ({
 
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setSaveError(data.error || "Unable to save signed and stamped document.");
+        setSaveError(data.error || "Unable to save the signed document.");
         return;
       }
 
-      setSaveSuccess("Signature and stamp placements saved onto the document.");
+      setSaveSuccess(isInvitedSigner
+        ? "Your electronic signature has been submitted and the signed copy saved."
+        : "Signature and stamp placements saved onto the document.");
       setSigningMode(false);
       setSelectedPlacementId(null);
-      onSaved(data);
+      if (isInvitedSigner && signatureRequest && onSignatureRequestSigned) {
+        onSignatureRequestSigned(data.document, data.request);
+      } else {
+        onSaved(isInvitedSigner ? data.document : data);
+      }
     } catch {
       setSaveError("Network error while saving signed document.");
     } finally {
@@ -546,24 +609,23 @@ export const DocumentSignerModal: React.FC<DocumentSignerModalProps> = ({
   const renderOverlaysForPage = (pageNum: number) => {
     const pageOverlays = placements.filter(p => (p.page || 1) === pageNum);
     return pageOverlays.map(item => {
-      const isSelected = isSuperAdmin && signingMode && selectedPlacementId === item.id;
+      const editable = canSign && signingMode && canEditPlacement(item);
+      const isSelected = editable && selectedPlacementId === item.id;
       return (
         <div
           key={item.id}
           onPointerDown={(e) => {
-            if (isSuperAdmin && signingMode) {
-              startInteraction(e, item, "drag");
-            }
+            if (editable) startInteraction(e, item, "drag");
           }}
           style={{
             left: `${item.xPct}%`,
             top: `${item.yPct}%`,
             width: `${item.widthPct}%`,
             height: `${item.heightPct}%`,
-            touchAction: isSuperAdmin && signingMode ? 'none' : 'auto'
+            touchAction: editable ? 'none' : 'auto'
           }}
           className={`absolute select-none group ${
-            isSuperAdmin && signingMode
+            editable
               ? `cursor-move ${
                   isSelected
                     ? 'ring-2 ring-brand-gold bg-brand-gold/10 z-30 shadow-md'
@@ -580,11 +642,15 @@ export const DocumentSignerModal: React.FC<DocumentSignerModalProps> = ({
             referrerPolicy="no-referrer"
           />
 
-          {isSuperAdmin && signingMode && (
+          {editable && (
             <>
               {/* Tag Pill */}
               <span className="absolute -top-5 left-0 px-1.5 py-0.5 rounded bg-brand-blue text-brand-gold text-[9px] font-mono font-bold whitespace-nowrap shadow">
-                {item.kind === "STAMP" ? `STAMP: ${item.label || "STAMP"}` : "SIGNATURE"}
+                {item.kind === "STAMP"
+                  ? `STAMP: ${item.label || "STAMP"}`
+                  : item.signerName
+                    ? `SIGNATURE: ${item.signerName}`
+                    : "SIGNATURE"}
               </span>
 
               {/* Quick delete button */}
@@ -634,12 +700,18 @@ export const DocumentSignerModal: React.FC<DocumentSignerModalProps> = ({
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="text-[10px] text-brand-gold uppercase tracking-wider font-mono">
-                  {signingMode ? "Super Admin Signing & Stamping" : "Document Preview"}
+                  {signingMode
+                    ? (isInvitedSigner ? "Requested Electronic Signature" : "Super Admin Signing & Stamping")
+                    : "Document Preview"}
                 </span>
                 <span className="text-[10px] bg-white/10 px-1.5 py-0.5 rounded font-mono">v{doc.version}</span>
                 {doc.digitalSignedBy ? (
                   <span className="text-[10px] bg-emerald-500/20 text-emerald-200 px-1.5 py-0.5 rounded font-semibold">
                     Signed by {doc.digitalSignedBy}{doc.stampLabel ? ` • ${doc.stampLabel}` : ""}
+                  </span>
+                ) : signatureRequest ? (
+                  <span className="text-[10px] bg-sky-500/20 text-sky-200 px-1.5 py-0.5 rounded font-semibold">
+                    Signature requested by {signatureRequest.requesterName}
                   </span>
                 ) : (
                   <span className="text-[10px] bg-amber-500/20 text-amber-200 px-1.5 py-0.5 rounded font-semibold">
@@ -652,7 +724,7 @@ export const DocumentSignerModal: React.FC<DocumentSignerModalProps> = ({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            {isSuperAdmin && (
+            {canSign && (
               <button
                 type="button"
                 onClick={() => {
@@ -668,7 +740,13 @@ export const DocumentSignerModal: React.FC<DocumentSignerModalProps> = ({
                 }`}
               >
                 <FileSignature className="w-3.5 h-3.5" />
-                <span>{signingMode ? "Exit Signing Mode" : (doc.digitalSignedBy ? "Place / Update Stamp" : "Sign & Stamp")}</span>
+                <span>
+                  {signingMode
+                    ? "Exit Signing Mode"
+                    : isInvitedSigner
+                      ? "Sign Requested Document"
+                      : (doc.digitalSignedBy ? "Place / Update Stamp" : "Sign & Stamp")}
+                </span>
               </button>
             )}
             <button onClick={onClose} className="p-1 text-slate-300 hover:text-white cursor-pointer">
@@ -703,7 +781,7 @@ export const DocumentSignerModal: React.FC<DocumentSignerModalProps> = ({
               </>
             )}
 
-            {isSuperAdmin && signingMode && (
+            {canSign && signingMode && (
               <button
                 type="button"
                 onClick={() => setMobileToolsOpen(prev => !prev)}
@@ -750,7 +828,7 @@ export const DocumentSignerModal: React.FC<DocumentSignerModalProps> = ({
         )}
 
         {/* Selected Overlay Fine-Tune Bar (especially helpful on phone touchscreens) */}
-        {isSuperAdmin && signingMode && selectedPlacement && (
+        {canSign && signingMode && selectedPlacement && (
           <div className="px-4 py-2 bg-amber-50 border-b border-amber-200 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
             <div className="flex items-center gap-2 text-amber-900 font-semibold">
               <Move className="w-3.5 h-3.5 text-amber-700" />
@@ -787,7 +865,7 @@ export const DocumentSignerModal: React.FC<DocumentSignerModalProps> = ({
         {/* Main Workspace: Document Canvas + Super Admin Signing Studio */}
         <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
           {/* Super Admin Upload & Insert Panel (ONLY visible to SUPER_ADMIN in signing mode) */}
-          {isSuperAdmin && signingMode && (
+          {canSign && signingMode && (
             <div className={`${mobileToolsOpen ? "block" : "hidden"} lg:block lg:w-80 xl:w-88 border-b lg:border-b-0 lg:border-r border-slate-200 bg-white overflow-y-auto shrink-0 p-4 space-y-4 text-xs`}>
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-1.5 text-brand-blue font-bold">
@@ -801,12 +879,12 @@ export const DocumentSignerModal: React.FC<DocumentSignerModalProps> = ({
                 Upload your signature and the relevant stamp (PNG format only) for this document, insert them onto the page, then drag and resize each item to fit the exact field.
               </p>
 
-              {/* Step 1: Advocate Signature Upload & Insert */}
+              {/* Step 1: Signature creation / upload */}
               <div className="p-3 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2.5">
                 <div className="flex items-center justify-between">
                   <span className="font-bold text-brand-blue flex items-center gap-1.5">
                     <FileSignature className="w-3.5 h-3.5 text-brand-gold" />
-                    1. Advocate Signature (PNG Only)
+                    1. {isInvitedSigner ? "Your Electronic Signature" : "Advocate Signature"}
                   </span>
                   <label className="text-[11px] font-semibold text-brand-blue underline cursor-pointer">
                     {sessionSignatureUrl ? "Change PNG" : "Upload PNG"}
@@ -823,10 +901,34 @@ export const DocumentSignerModal: React.FC<DocumentSignerModalProps> = ({
                   </label>
                 </div>
 
+                {isInvitedSigner && (
+                  <div className="space-y-1.5">
+                    <label className="block text-[10px] uppercase font-mono text-slate-500">
+                      Or type your full name
+                    </label>
+                    <div className="flex gap-1.5">
+                      <input
+                        type="text"
+                        value={typedSignatureName}
+                        onChange={(e) => setTypedSignatureName(e.target.value)}
+                        placeholder={currentUser?.name || "Full name"}
+                        className="flex-1 min-w-0 px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs outline-none focus:ring-2 focus:ring-brand-gold"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleTypedSignature}
+                        className="px-2.5 py-1.5 bg-brand-blue text-brand-gold rounded-lg text-[11px] font-bold cursor-pointer"
+                      >
+                        Create
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 {sessionSignatureUrl ? (
                   <div className="space-y-2">
                     <div className="bg-white border border-slate-200 rounded-lg p-2 flex items-center justify-center">
-                      <img src={sessionSignatureUrl} alt="Uploaded Signature" className="h-12 object-contain" referrerPolicy="no-referrer" />
+                      <img src={sessionSignatureUrl} alt="Signature Preview" className="h-12 object-contain" referrerPolicy="no-referrer" />
                     </div>
                     <button
                       type="button"
@@ -856,7 +958,8 @@ export const DocumentSignerModal: React.FC<DocumentSignerModalProps> = ({
                 )}
               </div>
 
-              {/* Step 2: Relevant Stamp Selection & Upload */}
+              {/* Step 2: Relevant Stamp Selection & Upload (Super Admin only) */}
+              {isSuperAdmin && (
               <div className="p-3 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2.5">
                 <div className="flex items-center justify-between">
                   <span className="font-bold text-brand-blue flex items-center gap-1.5">
@@ -954,15 +1057,21 @@ export const DocumentSignerModal: React.FC<DocumentSignerModalProps> = ({
                   </div>
                 )}
               </div>
+              )}
 
               {/* Placed Summary */}
               <div className="p-3 rounded-xl border border-slate-200 bg-white space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="font-bold text-brand-blue">Placed on Document ({placements.length})</span>
+                  <span className="font-bold text-brand-blue">
+                    Placed on Document ({isInvitedSigner ? placements.filter(p => canEditPlacement(p)).length : placements.length})
+                  </span>
                   {placements.length > 0 && (
                     <button
                       type="button"
-                      onClick={() => { setPlacements([]); setSelectedPlacementId(null); }}
+                      onClick={() => {
+                        setPlacements(prev => prev.filter(p => !canEditPlacement(p)));
+                        setSelectedPlacementId(null);
+                      }}
                       className="text-[10px] text-rose-600 hover:underline font-semibold cursor-pointer"
                     >
                       Clear All
@@ -973,7 +1082,7 @@ export const DocumentSignerModal: React.FC<DocumentSignerModalProps> = ({
                   <p className="text-[11px] text-slate-400">No signature or stamp placed yet.</p>
                 ) : (
                   <div className="space-y-1 max-h-32 overflow-y-auto">
-                    {placements.map(p => (
+                    {placements.filter(p => canEditPlacement(p)).map(p => (
                       <div
                         key={p.id}
                         onClick={() => {
@@ -1050,7 +1159,7 @@ export const DocumentSignerModal: React.FC<DocumentSignerModalProps> = ({
                     <div key={page.pageNumber} className="space-y-1.5">
                       <div className="flex items-center justify-between px-1 text-[11px] font-mono text-slate-600">
                         <span>Page {page.pageNumber} of {pdfPages.length}</span>
-                        {isSuperAdmin && signingMode && activePage === page.pageNumber && (
+                        {canSign && signingMode && activePage === page.pageNumber && (
                           <span className="text-brand-blue font-bold bg-brand-gold/30 px-2 py-0.5 rounded">
                             Active Placement Page
                           </span>
@@ -1064,7 +1173,7 @@ export const DocumentSignerModal: React.FC<DocumentSignerModalProps> = ({
                           setSelectedPlacementId(null);
                         }}
                         className={`relative bg-white shadow-lg rounded-md overflow-hidden select-none border-2 ${
-                          isSuperAdmin && signingMode && activePage === page.pageNumber
+                          canSign && signingMode && activePage === page.pageNumber
                             ? "border-brand-gold"
                             : "border-transparent"
                         }`}
@@ -1114,7 +1223,7 @@ export const DocumentSignerModal: React.FC<DocumentSignerModalProps> = ({
                   <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg text-[11px] text-blue-800 flex items-center gap-2">
                     <FileText className="w-4 h-4 text-blue-600 shrink-0" />
                     <span>
-                      Showing the Vault Record Sheet. {isSuperAdmin ? "Open Sign & Stamp to upload and place your signature and relevant stamp onto this sheet." : ""}
+                      Showing the Vault Record Sheet. {isInvitedSigner ? "Create your electronic signature and place it on this sheet." : isSuperAdmin ? "Open Sign & Stamp to upload and place your signature and relevant stamp onto this sheet." : ""}
                     </span>
                   </div>
                 )}
@@ -1183,7 +1292,11 @@ export const DocumentSignerModal: React.FC<DocumentSignerModalProps> = ({
                         Stamp Area
                       </div>
                       <span className="text-[9px] text-slate-400 block leading-none">
-                        {doc.digitalSignedBy ? `Stamped by ${doc.digitalSignedBy}${doc.stampLabel ? ` (${doc.stampLabel})` : ""}` : "Awaiting Super Admin Stamp"}
+                        {doc.digitalSignedBy
+                          ? `Signed by ${doc.digitalSignedBy}${doc.stampLabel ? ` (${doc.stampLabel})` : ""}`
+                          : signatureRequest
+                            ? `Awaiting ${signatureRequest.signeeName}'s Signature`
+                            : "Awaiting Super Admin Stamp"}
                       </span>
                     </div>
                   </div>
@@ -1207,7 +1320,7 @@ export const DocumentSignerModal: React.FC<DocumentSignerModalProps> = ({
           </button>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            {isSuperAdmin && signingMode && (
+            {canSign && signingMode && (
               <button
                 type="button"
                 disabled={saving || placements.length === 0}
@@ -1215,7 +1328,13 @@ export const DocumentSignerModal: React.FC<DocumentSignerModalProps> = ({
                 className="px-4 py-2 bg-brand-blue hover:bg-brand-blue/90 text-brand-gold font-bold rounded-lg flex items-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-50"
               >
                 <CheckCircle2 className="w-4 h-4" />
-                <span>{saving ? "Saving Signed Copy..." : "Save Signed & Stamped Document"}</span>
+                <span>
+                  {saving
+                    ? "Saving Signed Copy..."
+                    : isInvitedSigner
+                      ? "Submit My Signature"
+                      : "Save Signed & Stamped Document"}
+                </span>
               </button>
             )}
 

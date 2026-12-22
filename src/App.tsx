@@ -59,28 +59,37 @@ import {
   Check,
   CheckCheck
 } from 'lucide-react';
-import { User, UserRole, Case, Task, Document, CalendarEvent, ScheduleAlert, Invoice, AuditLog, SecureMessage, EmailNotification, LeaveRequest, LeaveType, LeaveStatus, ClientProfile, ClientDocument, ClientDocumentType, FirmSettings, StampPreset } from './types';
+import { User, UserRole, Case, Task, Document, CalendarEvent, ScheduleAlert, Invoice, AuditLog, SecureMessage, EmailNotification, LeaveRequest, LeaveType, LeaveStatus, ClientProfile, ClientDocument, ClientDocumentType, FirmSettings, StampPreset, ModuleKey, RolePermissions, SignatureRequest } from './types';
+import { canAccessModule, normalizeRolePermissions } from './permissions';
 import { DocumentSignerModal } from './components/DocumentSignerModal';
+import StaffAccessManager from './components/StaffAccessManager';
 
 const formatRoleLabel = (role?: string) => {
   if (!role) return "";
-  if (role === UserRole.SUPER_ADMIN) return "SUPER ADMIN & ADVOCATE";
+  if (role === UserRole.SUPER_ADMIN) return "SUPER ADMIN";
+  if (role === UserRole.ADVOCATE) return "ADMIN & ADVOCATE";
   if (role === UserRole.LAWYER) return "LAWYER";
   return role.replace("_", " ");
 };
 
 export default function App() {
   // Authentication states
-  const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [currentUser, setCurrentUser] = useState<User | null>(() => {
+    try {
+      const raw = localStorage.getItem('kea_current_user');
+      return raw ? JSON.parse(raw) as User : null;
+    } catch {
+      return null;
+    }
+  });
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
-  const [mfaModalOpen, setMfaModalOpen] = useState(false);
-  const [mfaCode, setMfaCode] = useState('');
   const [loginError, setLoginError] = useState('');
   const [authLoading, setAuthLoading] = useState(false);
 
   // System states populated from APIs
   const [users, setUsers] = useState<User[]>([]);
+  const [rolePermissions, setRolePermissions] = useState<RolePermissions>({});
   const [cases, setCases] = useState<Case[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [documents, setDocuments] = useState<Document[]>([]);
@@ -147,6 +156,19 @@ export default function App() {
   });
   const [viewingDoc, setViewingDoc] = useState<Document | null>(null);
   const [viewingDocSigningMode, setViewingDocSigningMode] = useState<boolean>(false);
+  const [signatureRequests, setSignatureRequests] = useState<SignatureRequest[]>([]);
+  const [signatureRequestForSigning, setSignatureRequestForSigning] = useState<SignatureRequest | null>(null);
+  const [requestSignatureDoc, setRequestSignatureDoc] = useState<Document | null>(null);
+  const [signatureSigneeId, setSignatureSigneeId] = useState<string>("");
+  const [signatureRequestMessage, setSignatureRequestMessage] = useState<string>("");
+  const [requestSignatureBusy, setRequestSignatureBusy] = useState<boolean>(false);
+  const [pendingSignToken, setPendingSignToken] = useState<string | null>(() => {
+    try {
+      return window.location.pathname.match(/^\/sign\/([^/]+)\/?$/)?.[1] || null;
+    } catch {
+      return null;
+    }
+  });
   const [vaultStampLabelDraft, setVaultStampLabelDraft] = useState<string>("RECEIVED");
   const [vaultCustomStampDraft, setVaultCustomStampDraft] = useState<string>("");
   const [selectedUploadFile, setSelectedUploadFile] = useState<File | null>(null);
@@ -227,7 +249,7 @@ export default function App() {
   });
 
   // UI State
-  const [activeTab, setActiveTab ] = useState<'dashboard' | 'cases' | 'agreements' | 'clients' | 'documents' | 'billing' | 'calendar' | 'ai' | 'messenger' | 'audit' | 'settings' | 'memos' | 'performance'>('dashboard');
+  const [activeTab, setActiveTab ] = useState<'dashboard' | 'cases' | 'agreements' | 'clients' | 'documents' | 'billing' | 'calendar' | 'ai' | 'messenger' | 'audit' | 'settings' | 'memos' | 'performance' | 'leaves' | 'staff'>('dashboard');
   
   // Staff Performance & Tasks Module states
   const [performanceSearchQuery, setPerformanceSearchQuery] = useState<string>("");
@@ -434,7 +456,9 @@ export default function App() {
         resClientDocs,
         resEmailNotifs,
         resScheduleAlerts,
-        resGoogle
+        resGoogle,
+        resPermissions,
+        resSignatureRequests
       ] = await Promise.all([
         safeFetchJson<User[]>('/api/users'),
         safeFetchJson<Case[]>('/api/cases', { headers: h }),
@@ -451,10 +475,13 @@ export default function App() {
         safeFetchJson<ClientDocument[]>('/api/client-documents', { headers: h }),
         safeFetchJson<EmailNotification[]>('/api/email-notifications', { headers: h }),
         safeFetchJson<ScheduleAlert[]>('/api/schedule-alerts', { headers: h }),
-        safeFetchJson<any>('/api/google/settings', { headers: h })
+        safeFetchJson<any>('/api/google/settings', { headers: h }),
+        safeFetchJson<RolePermissions>('/api/role-permissions', { headers: h }),
+        safeFetchJson<SignatureRequest[]>('/api/signature-requests', { headers: h })
       ]);
 
       if (resUsers.ok) setUsers(Array.isArray(resUsers.data) ? resUsers.data : []);
+      if (resPermissions.ok && resPermissions.data) setRolePermissions(normalizeRolePermissions(resPermissions.data));
       if (resCases.ok) setCases(Array.isArray(resCases.data) ? resCases.data : []);
       if (resTasks.ok) {
         const nextTasks = Array.isArray(resTasks.data) ? resTasks.data : [];
@@ -481,6 +508,7 @@ export default function App() {
       if (resClientDocs.ok) setClientDocuments(Array.isArray(resClientDocs.data) ? resClientDocs.data : []);
       if (resEmailNotifs.ok) setEmailNotifications(Array.isArray(resEmailNotifs.data) ? resEmailNotifs.data : []);
       if (resScheduleAlerts.ok) setScheduleAlerts(Array.isArray(resScheduleAlerts.data) ? resScheduleAlerts.data : []);
+      if (resSignatureRequests.ok) setSignatureRequests(Array.isArray(resSignatureRequests.data) ? resSignatureRequests.data : []);
 
       if (resSettings.ok && resSettings.data && typeof resSettings.data === 'object') {
         setFirmSettings({
@@ -585,14 +613,9 @@ export default function App() {
         throw new Error(data.error || "Login credentials authentication failed.");
       }
 
-      if (data.mfaRequired) {
-        setMfaModalOpen(true);
-        // Temporarily store user ID in temporary location to verify
-        (window as any).__tempUserId = data.user.id;
-      } else {
-        setCurrentUser(data.user);
-        setActiveTab('dashboard');
-      }
+      setCurrentUser(data.user);
+      try { localStorage.setItem('kea_current_user', JSON.stringify(data.user)); } catch {}
+      setActiveTab('dashboard');
     } catch (err: any) {
       setLoginError(err.message || 'Server network connection error');
     } finally {
@@ -600,41 +623,15 @@ export default function App() {
     }
   };
 
-  // Secure MFA trigger
-  const confirmMfaVerification = async () => {
-    const tempId = (window as any).__tempUserId;
-    if (!tempId) return;
-
-    try {
-      const res = await fetch('/api/auth/mfa-verify', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId: tempId, code: mfaCode })
-      });
-      const data = await res.json();
-      if (res.ok) {
-        const loggedUser = users.find(u => u.id === tempId) || data.user;
-        setCurrentUser(loggedUser);
-        setMfaModalOpen(false);
-        setActiveTab('dashboard');
-        setMfaCode('');
-      } else {
-        alert(data.error || "Security PIN verification failed!");
-      }
-    } catch (err) {
-      alert("Verification system offline.");
-    }
-  };
-
-  // Bypass Auth for demonstration roles
-  const selectDemoRole = (roleEmail: string) => {
-    setLoginEmail(roleEmail);
-    setLoginPassword('secure-password');
+  // Fill the primary super-admin credentials only.
+  const useSuperAdminCredentials = () => {
+    setLoginEmail('info@digitalmoran.africa');
+    setLoginPassword('1234');
   };
 
   const logout = () => {
     setCurrentUser(null);
-    setMfaModalOpen(false);
+    try { localStorage.removeItem('kea_current_user'); } catch {}
   };
 
   // Create Case
@@ -727,37 +724,31 @@ export default function App() {
     return `${(bytes / 1024 / 1024).toFixed(2)} MB`;
   };
 
+  const VAULT_CATEGORY_META: Record<Document['category'], { label: string; badge: string }> = {
+    ALLOTMENT: { label: 'Allotment', badge: 'bg-cyan-50 text-cyan-800 border-cyan-200' },
+    BIRTH_CERTIFICATE: { label: 'Birth Certificate', badge: 'bg-sky-50 text-sky-700 border-sky-200' },
+    CONTRACT: { label: 'Contract', badge: 'bg-blue-50 text-blue-700 border-blue-200' },
+    COURT_ORDER: { label: 'Court Order', badge: 'bg-purple-50 text-purple-700 border-purple-200' },
+    DEATH_CERTIFICATE: { label: 'Death Certificate', badge: 'bg-stone-100 text-stone-800 border-stone-300' },
+    EVIDENCE: { label: 'Evidence', badge: 'bg-amber-50 text-amber-800 border-amber-200' },
+    GAZETTE_NOTICE: { label: 'Gazette Notice', badge: 'bg-orange-50 text-orange-700 border-orange-200' },
+    INVOICE: { label: 'Invoice', badge: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+    LAND_SHARE_DOCUMENT: { label: 'Land Share Document', badge: 'bg-lime-50 text-lime-800 border-lime-200' },
+    MARRIAGE: { label: 'Marriages', badge: 'bg-rose-50 text-rose-700 border-rose-200' },
+    OPINION: { label: 'Legal Opinion', badge: 'bg-teal-50 text-teal-700 border-teal-200' },
+    PLEADING: { label: 'Court Pleading', badge: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
+    RECEIPT: { label: 'Receipt', badge: 'bg-stone-100 text-stone-700 border-stone-200' },
+    SUCCESSION_DOCUMENT: { label: 'Succession Document', badge: 'bg-violet-50 text-violet-700 border-violet-200' },
+    TITLE: { label: 'Title', badge: 'bg-emerald-50 text-emerald-800 border-emerald-200' }
+  };
+
+  const getSortedVaultCategories = () =>
+    (Object.keys(VAULT_CATEGORY_META) as Document['category'][]).sort((a, b) =>
+      VAULT_CATEGORY_META[a].label.localeCompare(VAULT_CATEGORY_META[b].label)
+    );
+
   const getDocCategoryMeta = (category: Document['category']) => {
-    switch (category) {
-      case 'CONTRACT':
-        return { label: 'Contract', badge: 'bg-blue-50 text-blue-700 border-blue-200' };
-      case 'PLEADING':
-        return { label: 'Court Pleading', badge: 'bg-indigo-50 text-indigo-700 border-indigo-200' };
-      case 'EVIDENCE':
-        return { label: 'Evidence', badge: 'bg-amber-50 text-amber-800 border-amber-200' };
-      case 'COURT_ORDER':
-        return { label: 'Court Order', badge: 'bg-purple-50 text-purple-700 border-purple-200' };
-      case 'INVOICE':
-        return { label: 'Invoice', badge: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
-      case 'OPINION':
-        return { label: 'Legal Opinion', badge: 'bg-teal-50 text-teal-700 border-teal-200' };
-      case 'RECEIPT':
-        return { label: 'Receipt', badge: 'bg-stone-100 text-stone-700 border-stone-200' };
-      case 'MARRIAGE':
-        return { label: 'Marriages', badge: 'bg-rose-50 text-rose-700 border-rose-200' };
-      case 'BIRTH_CERTIFICATE':
-        return { label: 'Birth Certificates', badge: 'bg-sky-50 text-sky-700 border-sky-200' };
-      case 'SUCCESSION_DOCUMENT':
-        return { label: 'Succession Documents', badge: 'bg-violet-50 text-violet-700 border-violet-200' };
-      case 'GAZETTE_NOTICE':
-        return { label: 'Gazette Notices', badge: 'bg-orange-50 text-orange-700 border-orange-200' };
-      case 'LAND_SHARE_DOCUMENT':
-        return { label: 'Land Share Documents', badge: 'bg-lime-50 text-lime-800 border-lime-200' };
-      case 'ALLOTMENT':
-        return { label: 'Allotments', badge: 'bg-cyan-50 text-cyan-800 border-cyan-200' };
-      default:
-        return { label: category, badge: 'bg-slate-100 text-slate-700 border-slate-200' };
-    }
+    return VAULT_CATEGORY_META[category] || { label: category, badge: 'bg-slate-100 text-slate-700 border-slate-200' };
   };
 
   const getFileExtensionBadge = (name: string, fileType?: string) => {
@@ -886,11 +877,17 @@ export default function App() {
     BOARD_RESOLUTION: { label: "Board Resolution", badge: "bg-rose-50 text-rose-700 border-rose-200" },
     MOTOR_VEHICLE: { label: "Motor Vehicle", badge: "bg-orange-50 text-orange-700 border-orange-200" },
     MACHINERY: { label: "Machinery", badge: "bg-zinc-100 text-zinc-700 border-zinc-300" },
+    MOTOR_VEHICLE_MACHINERY: { label: "Motor Vehicle / Machinery", badge: "bg-orange-100 text-orange-800 border-orange-200" },
     CONVEYANCING: { label: "Conveyancing", badge: "bg-emerald-50 text-emerald-800 border-emerald-200" },
     LEASES: { label: "Leases", badge: "bg-cyan-50 text-cyan-800 border-cyan-200" },
-    AGREEMENTS: { label: "Agreements", badge: "bg-fuchsia-50 text-fuchsia-700 border-fuchsia-200" },
+    AGREEMENTS: { label: "Agreement", badge: "bg-fuchsia-50 text-fuchsia-700 border-fuchsia-200" },
     OTHER: { label: "Other Document", badge: "bg-slate-100 text-slate-700 border-slate-200" }
   };
+
+  const getSortedClientDocTypes = () =>
+    (Object.keys(CLIENT_DOC_TYPE_META) as ClientDocumentType[]).sort((a, b) =>
+      CLIENT_DOC_TYPE_META[a].label.localeCompare(CLIENT_DOC_TYPE_META[b].label)
+    );
 
   const getClientTypeBadge = (clientType: ClientProfile['clientType']) => {
     switch (clientType) {
@@ -1184,13 +1181,110 @@ Evidence Act (Cap 80), access and modifications are logged.
 ----------------------------------------------------------`;
   };
 
-  // Open document directly into Super Admin interactive Signing & Stamping Studio
-  const handleOpenDocForSigning = (doc: Document) => {
-    if (currentUser?.role !== UserRole.SUPER_ADMIN) {
-      showDocNotice("error", "Access denied. Only the Super Admin & Advocate can sign and stamp documents.");
+  // Request-based signing (DocuSign-style workflow)
+  const canRequestSignature = Boolean(
+    currentUser &&
+    [UserRole.SUPER_ADMIN, UserRole.ADVOCATE, UserRole.MANAGING_PARTNER, UserRole.LAWYER, UserRole.PARALEGAL].includes(currentUser.role)
+  );
+
+  const pendingRequestForDoc = (doc: Document) =>
+    signatureRequests.find(r => r.documentId === doc.id && r.signeeId === currentUser?.id && r.status === "PENDING");
+
+  const requestSignatureForDoc = (doc: Document) => {
+    const firstActive = users.find(u => u.status === "ACTIVE" && u.id !== currentUser?.id);
+    setRequestSignatureDoc(doc);
+    setSignatureSigneeId(firstActive?.id || "");
+    setSignatureRequestMessage("");
+  };
+
+  const handleSendSignatureRequest = async () => {
+    if (!requestSignatureDoc || !signatureSigneeId || !currentUser) return;
+    setRequestSignatureBusy(true);
+    try {
+      const res = await fetch(`/api/documents/${requestSignatureDoc.id}/signature-requests`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-user-id": currentUser.id },
+        body: JSON.stringify({ signeeId: signatureSigneeId, message: signatureRequestMessage })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showDocNotice("error", data.error || "Unable to send the signature request.");
+        return;
+      }
+      showDocNotice("success", `Signature request sent to ${data.signeeName || "the selected signee"}.`);
+      setRequestSignatureDoc(null);
+      systemInitLoad();
+    } catch {
+      showDocNotice("error", "Network error while sending the signature request.");
+    } finally {
+      setRequestSignatureBusy(false);
+    }
+  };
+
+  const handleOpenSignatureRequest = (request: SignatureRequest) => {
+    const doc = request.document || documents.find(d => d.id === request.documentId);
+    if (!doc) {
+      showDocNotice("error", "The document for this signature request is no longer available.");
       return;
     }
     setPreviewMode(doc.contentUrl ? "FILE" : "CERTIFICATE");
+    setSignatureRequestForSigning(request);
+    setViewingDocSigningMode(true);
+    setViewingDoc(doc);
+  };
+
+  const handleCancelSignatureRequest = async (request: SignatureRequest) => {
+    if (!currentUser) return;
+    try {
+      const res = await fetch(`/api/signature-requests/${request.id}/cancel`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-user-id": currentUser.id }
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showDocNotice("error", data.error || "Unable to cancel the signature request.");
+        return;
+      }
+      showDocNotice("success", "Signature request cancelled.");
+      systemInitLoad();
+    } catch {
+      showDocNotice("error", "Network error while cancelling the signature request.");
+    }
+  };
+
+  // Open a direct signing link (/sign/<token>) after the signee is authenticated.
+  useEffect(() => {
+    if (!currentUser || !pendingSignToken) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`/api/signature-requests/token/${encodeURIComponent(pendingSignToken)}`, {
+          headers: { 'x-user-id': currentUser.id }
+        });
+        const data = await res.json().catch(() => ({}));
+        if (cancelled) return;
+        if (!res.ok || !data.document) {
+          showDocNotice("error", data.error || "This signing link is invalid or the document is no longer available.");
+        } else {
+          handleOpenSignatureRequest(data as SignatureRequest);
+        }
+        setPendingSignToken(null);
+        try { window.history.replaceState({}, "", "/"); } catch {}
+      } catch {
+        if (!cancelled) showDocNotice("error", "Network error while opening the signature request.");
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [currentUser, pendingSignToken]);
+
+  // Open document directly into Super Admin interactive Signing & Stamping Studio
+  const handleOpenDocForSigning = (doc: Document) => {
+    if (currentUser?.role !== UserRole.SUPER_ADMIN) {
+      showDocNotice("error", "Access denied. Only the Super Admin can sign and stamp documents.");
+      return;
+    }
+    setPreviewMode(doc.contentUrl ? "FILE" : "CERTIFICATE");
+    setSignatureRequestForSigning(null);
     setViewingDocSigningMode(true);
     setViewingDoc(doc);
   };
@@ -1220,6 +1314,7 @@ Evidence Act (Cap 80), access and modifications are logged.
 
   const handleLogOpen = async (doc: Document) => {
     setPreviewMode(doc.contentUrl ? "FILE" : "CERTIFICATE");
+    setSignatureRequestForSigning(null);
     setViewingDocSigningMode(false);
     setViewingDoc(doc);
     if (!currentUser) return;
@@ -2375,6 +2470,7 @@ Evidence Act (Cap 80), access and modifications are logged.
 
   // Filter dynamic metrics per login user role
   const isReceptionist = currentUser?.role === UserRole.RECEPTIONIST;
+  const canModule = (module: ModuleKey) => canAccessModule(currentUser, rolePermissions, module);
   const canManageMyCalendar =
     currentUser?.role === UserRole.SUPER_ADMIN ||
     currentUser?.role === UserRole.LAWYER ||
@@ -2501,87 +2597,21 @@ Evidence Act (Cap 80), access and modifications are logged.
               </button>
             </form>
 
-            {/* Quick Demo roles sheet */}
+            {/* Primary super-admin access only */}
             <div className="mt-10 pt-8 border-t border-slate-800/60">
-              <span className="block text-xs font-mono uppercase text-brand-gold/70 mb-4 tracking-wider">Fast Role-Switcher Demonstrations</span>
-              <div className="grid grid-cols-2 gap-2 text-xs">
-                <button 
-                  onClick={() => selectDemoRole('admin@kurumiesendi.com')}
-                  className="p-2.5 bg-slate-950 hover:bg-slate-900 border border-slate-850 rounded-lg text-left transition-colors col-span-2"
-                >
-                  <p className="font-semibold text-brand-gold">1. Super Admin & Advocate (Full Access)</p>
-                  <p className="text-[10px] text-slate-400">Kurumi Esendi — admin@kurumiesendi.com</p>
-                </button>
-                <button 
-                  onClick={() => selectDemoRole('claire@kurumiesendi.com')}
-                  className="p-2.5 bg-slate-950 hover:bg-slate-900 border border-slate-850 rounded-lg text-left transition-colors"
-                >
-                  <p className="font-semibold text-brand-gold">2. Lawyer</p>
-                  <p className="text-[10px] text-slate-400">Claire</p>
-                </button>
-                <button 
-                  onClick={() => selectDemoRole('macharia@kurumiesendi.com')}
-                  className="p-2.5 bg-slate-950 hover:bg-slate-900 border border-slate-850 rounded-lg text-left transition-colors"
-                >
-                  <p className="font-semibold text-brand-gold">3. Accountant</p>
-                  <p className="text-[10px] text-slate-400">Macharia</p>
-                </button>
-                <button 
-                  onClick={() => selectDemoRole('yvonne@kurumiesendi.com')}
-                  className="p-2.5 bg-slate-950 hover:bg-slate-900 border border-slate-850 rounded-lg text-left transition-colors"
-                >
-                  <p className="font-semibold text-amber-300">4. Receptionist (Limited)</p>
-                  <p className="text-[10px] text-slate-400">Yvonne</p>
-                </button>
-                <button 
-                  onClick={() => selectDemoRole('client@amanianagroltd.com')}
-                  className="p-2.5 bg-slate-950 hover:bg-slate-900 border border-slate-850 rounded-lg text-left transition-colors"
-                >
-                  <p className="font-semibold text-white">5. Client Access</p>
-                  <p className="text-[10px] text-slate-400">Amani Agro Ltd</p>
-                </button>
-              </div>
+              <span className="block text-xs font-mono uppercase text-brand-gold/70 mb-4 tracking-wider">Super Admin Access</span>
+              <button
+                onClick={useSuperAdminCredentials}
+                className="w-full p-3 bg-slate-950 hover:bg-slate-900 border border-slate-850 rounded-lg text-left transition-colors"
+              >
+                <p className="font-semibold text-brand-gold">Digital Moran</p>
+                <p className="text-[10px] text-slate-400">info@digitalmoran.africa · 1234</p>
+              </button>
             </div>
           </div>
         </div>
 
-        {/* Interactive Secure MFA authentication verification panel pop */}
-        {mfaModalOpen && (
-          <div className="fixed inset-0 bg-black/85 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-            <div className="bg-brand-blue border-2 border-brand-gold p-6 rounded-xl max-w-sm w-full shadow-2xl relative animate-fade-in">
-              <div className="text-center">
-                <div className="w-12 h-12 bg-brand-gold/10 rounded-full border border-brand-gold flex items-center justify-center mx-auto mb-4">
-                  <Shield className="w-6 h-6 text-brand-gold" />
-                </div>
-                <h3 className="font-display font-bold text-xl text-white mb-2">2FA Security Token</h3>
-                <p className="text-slate-300 text-xs mb-6">Enter the high-security verification code associated with this accounts biometric security sequence.</p>
-                <input
-                  type="text"
-                  maxLength={6}
-                  value={mfaCode}
-                  onChange={(e) => setMfaCode(e.target.value)}
-                  placeholder="E.g., 123456"
-                  className="w-full text-center py-3 bg-slate-950 border border-brand-gold/40 text-brand-gold tracking-widest font-mono text-xl rounded-lg focus:outline-none focus:border-brand-gold focus:ring-1 focus:ring-brand-gold mb-6"
-                />
-                
-                <div className="flex gap-2">
-                  <button 
-                    onClick={() => setMfaModalOpen(false)}
-                    className="flex-1 py-2 bg-slate-900 hover:bg-slate-850 border border-slate-800 text-slate-400 hover:text-white rounded-lg text-xs transition-colors"
-                  >
-                    Bypass Cancel
-                  </button>
-                  <button 
-                    onClick={confirmMfaVerification}
-                    className="flex-1 py-2 bg-brand-gold text-brand-blue font-bold rounded-lg text-xs hover:bg-brand-gold-light transition-colors"
-                  >
-                    Authorize Node
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
+
       </div>
     );
   }
@@ -3081,6 +3111,32 @@ Evidence Act (Cap 80), access and modifications are logged.
     );
   };
 
+  const renderSignatureRequestActions = (doc: Document) => {
+    const myPendingRequest = pendingRequestForDoc(doc);
+    return (
+      <>
+        {myPendingRequest && (
+          <button
+            onClick={() => handleOpenSignatureRequest(myPendingRequest)}
+            title="Open your requested signature"
+            className="px-2.5 py-1 bg-sky-600 hover:bg-sky-700 text-white rounded text-[10.5px] font-bold flex items-center gap-1 cursor-pointer"
+          >
+            <FileSignature className="w-3 h-3" /> Sign Request
+          </button>
+        )}
+        {canRequestSignature && (
+          <button
+            onClick={() => requestSignatureForDoc(doc)}
+            title="Request a signature from a staff member"
+            className="px-2.5 py-1 bg-white border border-brand-gold/40 text-brand-blue hover:bg-brand-gold/10 rounded text-[10.5px] font-bold flex items-center gap-1 cursor-pointer"
+          >
+            <Send className="w-3 h-3" /> Request Signature
+          </button>
+        )}
+      </>
+    );
+  };
+
   return (
     <div id="application-layout" className="min-h-screen flex text-slate-900 bg-slate-100 font-sans">
       
@@ -3120,6 +3176,7 @@ Evidence Act (Cap 80), access and modifications are logged.
           <nav className="p-3 space-y-1">
             <button 
               onClick={() => setActiveTab('dashboard')}
+              style={{ display: canModule('dashboard') ? undefined : 'none' }}
               className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-lg text-xs font-medium transition-colors ${activeTab === 'dashboard' ? 'bg-brand-gold text-brand-blue block font-semibold shadow-md' : 'hover:bg-slate-800 hover:text-white'}`}
             >
               <Briefcase className="w-4 h-4" />
@@ -3130,6 +3187,7 @@ Evidence Act (Cap 80), access and modifications are logged.
               <>
                 <button 
                   onClick={() => { setActiveTab('cases'); systemInitLoad(); }}
+                  style={{ display: canModule('cases') ? undefined : 'none' }}
                   className={`w-full flex items-center justify-between px-4 py-2.5 rounded-lg text-xs font-medium transition-colors ${activeTab === 'cases' ? 'bg-brand-gold text-brand-blue font-semibold shadow-md' : 'hover:bg-slate-800 hover:text-white'}`}
                 >
                   <div className="flex items-center gap-3">
@@ -3141,6 +3199,7 @@ Evidence Act (Cap 80), access and modifications are logged.
 
                 <button 
                   onClick={() => { setActiveTab('agreements'); systemInitLoad(); }}
+                  style={{ display: canModule('agreements') ? undefined : 'none' }}
                   className={`w-full flex items-center justify-between px-4 py-2.5 rounded-lg text-xs font-medium transition-colors ${activeTab === 'agreements' ? 'bg-brand-gold text-brand-blue font-semibold shadow-md' : 'hover:bg-slate-800 hover:text-white'}`}
                 >
                   <div className="flex items-center gap-3">
@@ -3150,7 +3209,7 @@ Evidence Act (Cap 80), access and modifications are logged.
                   <span className="bg-slate-900/60 text-white rounded-full px-1.5 py-0.5 text-[10px] font-mono leading-none">{filteredCases.filter(c => c.category === 'AGREEMENTS').length}</span>
                 </button>
 
-                {currentUser.role !== UserRole.CLIENT && (
+                {currentUser.role !== UserRole.CLIENT && canModule('clients') && (
                   <button 
                     onClick={() => { setActiveTab('clients'); systemInitLoad(); }}
                     className={`w-full flex items-center justify-between px-4 py-2.5 rounded-lg text-xs font-medium transition-colors ${activeTab === 'clients' ? 'bg-brand-gold text-brand-blue font-semibold shadow-md' : 'hover:bg-slate-800 hover:text-white'}`}
@@ -3163,7 +3222,7 @@ Evidence Act (Cap 80), access and modifications are logged.
                   </button>
                 )}
 
-                {currentUser.role !== UserRole.CLIENT && (
+                {currentUser.role !== UserRole.CLIENT && canModule('documents') && (
                   <button 
                     onClick={() => { setActiveTab('documents'); systemInitLoad(); }}
                     className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-lg text-xs font-medium transition-colors ${activeTab === 'documents' ? 'bg-brand-gold text-brand-blue font-semibold shadow-md' : 'hover:bg-slate-800 hover:text-white'}`}
@@ -3178,13 +3237,14 @@ Evidence Act (Cap 80), access and modifications are logged.
 
             <button 
               onClick={() => { setActiveTab('billing'); systemInitLoad(); }}
+              style={{ display: canModule('billing') ? undefined : 'none' }}
               className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-lg text-xs font-medium transition-colors ${activeTab === 'billing' ? 'bg-brand-gold text-brand-blue font-semibold shadow-md' : 'hover:bg-slate-800 hover:text-white'}`}
             >
               <DollarSign className="w-4 h-4" />
               <span>Ledger &amp; Invoices</span>
             </button>
 
-            {canManageMyCalendar && (
+            {canManageMyCalendar && canModule('calendar') && (
               <button 
                 onClick={() => { setActiveTab('calendar'); systemInitLoad(); }}
                 className={`w-full flex items-center justify-between px-4 py-2.5 rounded-lg text-xs font-medium transition-colors ${activeTab === 'calendar' ? 'bg-brand-gold text-brand-blue font-semibold shadow-md' : 'hover:bg-slate-800 hover:text-white'}`}
@@ -3197,7 +3257,7 @@ Evidence Act (Cap 80), access and modifications are logged.
               </button>
             )}
 
-            {!isReceptionist && (
+            {!isReceptionist && canModule('ai') && (
               <button 
                 onClick={() => setActiveTab('ai')}
                 className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-lg text-xs font-medium transition-colors ${activeTab === 'ai' ? 'bg-brand-gold text-brand-blue font-semibold shadow-md' : 'bg-brand-gold/10 text-brand-gold-light hover:bg-brand-gold/20'}`}
@@ -3214,6 +3274,7 @@ Evidence Act (Cap 80), access and modifications are logged.
               <>
                 <button 
                   onClick={() => { setActiveTab('performance'); systemInitLoad(); }}
+                  style={{ display: canModule('performance') ? undefined : 'none' }}
                   className={`w-full flex items-center justify-between px-4 py-2.5 rounded-lg text-xs font-medium transition-colors ${activeTab === 'performance' ? 'bg-brand-gold text-brand-blue font-semibold shadow-md' : 'hover:bg-slate-800 hover:text-white'}`}
                 >
                   <div className="flex items-center gap-3">
@@ -3229,6 +3290,7 @@ Evidence Act (Cap 80), access and modifications are logged.
 
                 <button 
                   onClick={() => { setActiveTab('memos'); systemInitLoad(); }}
+                  style={{ display: canModule('memos') ? undefined : 'none' }}
                   className={`w-full flex items-center justify-between px-4 py-2.5 rounded-lg text-xs font-medium transition-colors ${activeTab === 'memos' ? 'bg-brand-gold text-brand-blue font-semibold shadow-md' : 'hover:bg-slate-800 hover:text-white'}`}
                 >
                   <div className="flex items-center gap-3">
@@ -3254,6 +3316,7 @@ Evidence Act (Cap 80), access and modifications are logged.
                         }
                         setActiveTab('messenger');
                       }}
+                      style={{ display: canModule('messenger') ? undefined : 'none' }}
                       className={`w-full flex items-center justify-between px-4 py-2.5 rounded-lg text-xs font-medium transition-colors ${activeTab === 'messenger' ? 'bg-brand-gold text-brand-blue font-semibold shadow-md' : 'hover:bg-slate-800 hover:text-white'}`}
                     >
                       <div className="flex items-center gap-3">
@@ -3271,6 +3334,7 @@ Evidence Act (Cap 80), access and modifications are logged.
 
                 <button 
                   onClick={() => { setActiveTab('leaves'); systemInitLoad(); }}
+                  style={{ display: canModule('leaves') ? undefined : 'none' }}
                   className={`w-full flex items-center justify-between px-4 py-2.5 rounded-lg text-xs font-medium transition-colors ${activeTab === 'leaves' ? 'bg-brand-gold text-brand-blue font-semibold shadow-md' : 'hover:bg-slate-800 hover:text-white'}`}
                 >
                   <div className="flex items-center gap-3">
@@ -3286,21 +3350,35 @@ Evidence Act (Cap 80), access and modifications are logged.
 
                 {!isReceptionist && (
                   <>
-                    <button 
-                      onClick={() => setActiveTab('audit')}
-                      className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-lg text-xs font-medium transition-colors ${activeTab === 'audit' ? 'bg-brand-gold text-brand-blue font-semibold shadow-md' : 'hover:bg-slate-800 hover:text-white'}`}
-                    >
-                      <Activity className="w-4 h-4" />
-                      <span>System Audit Logs</span>
-                    </button>
+                    {canModule('audit') && (
+                      <button 
+                        onClick={() => setActiveTab('audit')}
+                        className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-lg text-xs font-medium transition-colors ${activeTab === 'audit' ? 'bg-brand-gold text-brand-blue font-semibold shadow-md' : 'hover:bg-slate-800 hover:text-white'}`}
+                      >
+                        <Activity className="w-4 h-4" />
+                        <span>System Audit Logs</span>
+                      </button>
+                    )}
 
-                    <button 
-                      onClick={() => setActiveTab('settings')}
-                      className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-lg text-xs font-medium transition-colors ${activeTab === 'settings' ? 'bg-brand-gold text-brand-blue font-semibold shadow-md' : 'hover:bg-slate-800 hover:text-white'}`}
-                    >
-                      <Sliders className="w-4 h-4" />
-                      <span>Config & Rules</span>
-                    </button>
+                    {canModule('settings') && (
+                      <button 
+                        onClick={() => setActiveTab('settings')}
+                        className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-lg text-xs font-medium transition-colors ${activeTab === 'settings' ? 'bg-brand-gold text-brand-blue font-semibold shadow-md' : 'hover:bg-slate-800 hover:text-white'}`}
+                      >
+                        <Sliders className="w-4 h-4" />
+                        <span>Config & Rules</span>
+                      </button>
+                    )}
+
+                    {canModule('staff') && currentUser.role === UserRole.SUPER_ADMIN && (
+                      <button 
+                        onClick={() => { setActiveTab('staff'); systemInitLoad(); }}
+                        className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-lg text-xs font-medium transition-colors ${activeTab === 'staff' ? 'bg-brand-gold text-brand-blue font-semibold shadow-md' : 'hover:bg-slate-800 hover:text-white'}`}
+                      >
+                        <ShieldCheck className="w-4 h-4" />
+                        <span>Staff &amp; Access Control</span>
+                      </button>
+                    )}
                   </>
                 )}
               </>
@@ -3441,12 +3519,15 @@ Evidence Act (Cap 80), access and modifications are logged.
               const myUnreadMessages = messages.filter(m => m.receiverId === currentUser.id && !m.isRead);
               const myUnreadEmails = emailNotifications.filter(e => e.recipientId === currentUser.id && !e.openedAt);
               const myAllEmails = emailNotifications.filter(e => e.recipientId === currentUser.id);
+              const myPendingSignatureRequests = signatureRequests.filter(r => r.signeeId === currentUser.id && r.status === "PENDING");
               const superAdminTrackedTasks = currentUser.role === UserRole.SUPER_ADMIN
                 ? tasks.filter(t => t.assignedById === currentUser.id || Boolean(t.notificationSentAt)).slice().sort((a, b) => new Date(b.notificationSentAt || b.createdAt || 0).getTime() - new Date(a.notificationSentAt || a.createdAt || 0).getTime())
                 : [];
-              const staffNotifCount = unreadTasksNotification.length + myUnreadEmails.length + myUnreadMessages.filter(m => m.messageType !== "TASK_ALERT").length;
+              const staffNotifCount = unreadTasksNotification.length + myUnreadEmails.length + myUnreadMessages.filter(m => m.messageType !== "TASK_ALERT").length + myPendingSignatureRequests.length;
               const adminSeenPendingCount = superAdminTrackedTasks.filter(t => !t.seenByAssignee).length;
-              const badgeCount = currentUser.role === UserRole.SUPER_ADMIN ? adminSeenPendingCount : staffNotifCount;
+              const badgeCount = currentUser.role === UserRole.SUPER_ADMIN
+                ? adminSeenPendingCount + myPendingSignatureRequests.length
+                : staffNotifCount;
 
               return (
                 <div className="relative">
@@ -3486,6 +3567,30 @@ Evidence Act (Cap 80), access and modifications are logged.
                       </div>
 
                       <div className="max-h-[400px] overflow-y-auto divide-y divide-slate-100 text-xs">
+                        {myPendingSignatureRequests.length > 0 && (
+                          <div className="p-3 bg-sky-50 space-y-2">
+                            <span className="block font-mono text-[9px] font-bold uppercase text-sky-800">
+                              Signature Requests For You ({myPendingSignatureRequests.length})
+                            </span>
+                            {myPendingSignatureRequests.map(req => (
+                              <button
+                                key={req.id}
+                                onClick={() => {
+                                  handleOpenSignatureRequest(req);
+                                  setNotifBellOpen(false);
+                                }}
+                                className="w-full text-left p-2 bg-white hover:bg-sky-50 border border-sky-200 rounded-lg flex items-center justify-between gap-2 cursor-pointer"
+                              >
+                                <div className="min-w-0">
+                                  <strong className="text-brand-blue font-bold block truncate">{req.documentName}</strong>
+                                  <span className="text-[10px] text-slate-500">Requested by {req.requesterName}</span>
+                                </div>
+                                <FileSignature className="w-4 h-4 text-sky-700 shrink-0" />
+                              </button>
+                            ))}
+                          </div>
+                        )}
+
                         {currentUser.role === UserRole.SUPER_ADMIN ? (
                           <>
                             <div className="p-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between text-[10px] font-mono">
@@ -3683,7 +3788,7 @@ Evidence Act (Cap 80), access and modifications are logged.
         <main className="flex-1 p-6 space-y-6 max-w-7xl w-full mx-auto animate-fade-in">
           
           {/* TAB 1: EXECUTIVE DASHBOARD */}
-          {activeTab === 'dashboard' && (
+          {activeTab === 'dashboard' && canModule('dashboard') && (
             <div className="space-y-6">
               
               {/* Premium Hello Board Banner */}
@@ -4124,7 +4229,7 @@ Evidence Act (Cap 80), access and modifications are logged.
           )}
 
           {/* TAB 2: CASE REGISTRIES WORKSPACE */}
-          {activeTab === 'cases' && !isReceptionist && (() => {
+          {activeTab === 'cases' && !isReceptionist && canModule('cases') && (() => {
             const caseCategories: Array<{ key: "ALL" | Case['category']; label: string; badge: string }> = [
               { key: "ALL", label: "All Case Types", badge: "bg-slate-100 text-slate-700 border-slate-200" },
               { key: "LITIGATION", label: "Litigation", badge: "bg-indigo-50 text-indigo-700 border-indigo-200" },
@@ -4592,7 +4697,7 @@ Evidence Act (Cap 80), access and modifications are logged.
           })()}
 
           {/* TAB 2B: DEDICATED AGREEMENTS SECTION */}
-          {activeTab === 'agreements' && !isReceptionist && (() => {
+          {activeTab === 'agreements' && !isReceptionist && canModule('agreements') && (() => {
             const aq = agreementsSearchQuery.trim().toLowerCase();
             const agreementMatters = filteredCases.filter(c => {
               if (c.category !== 'AGREEMENTS') return false;
@@ -4828,7 +4933,7 @@ Evidence Act (Cap 80), access and modifications are logged.
                                 </p>
                               </div>
                               <button
-                                onClick={() => { setPreviewMode("FILE"); setViewingDoc(doc); }}
+                                onClick={() => { setPreviewMode("FILE"); setSignatureRequestForSigning(null); setViewingDocSigningMode(false); setViewingDoc(doc); }}
                                 className="px-2.5 py-1 bg-white border border-slate-200 hover:border-brand-gold rounded text-[10.5px] font-semibold text-brand-blue shrink-0 cursor-pointer"
                               >
                                 View
@@ -4921,7 +5026,7 @@ Evidence Act (Cap 80), access and modifications are logged.
                                       </p>
                                     </div>
                                     <button
-                                      onClick={() => { setPreviewMode("FILE"); setViewingDoc(doc); }}
+                                      onClick={() => { setPreviewMode("FILE"); setSignatureRequestForSigning(null); setViewingDocSigningMode(false); setViewingDoc(doc); }}
                                       className="px-3 py-1 bg-brand-blue text-white rounded text-[11px] font-semibold cursor-pointer shrink-0"
                                     >
                                       Preview
@@ -4976,7 +5081,7 @@ Evidence Act (Cap 80), access and modifications are logged.
           })()}
 
           {/* TAB 2C: CLIENTS & SEPARATE DOCUMENT BANKS WORKSPACE */}
-          {activeTab === 'clients' && !isReceptionist && currentUser.role !== UserRole.CLIENT && (() => {
+          {activeTab === 'clients' && !isReceptionist && currentUser.role !== UserRole.CLIENT && canModule('clients') && (() => {
             const isSuperAdmin = currentUser.role === UserRole.SUPER_ADMIN || currentUser.role === UserRole.MANAGING_PARTNER;
             const filteredClients = clients.filter(client => {
               if (clientTypeFilter !== "ALL" && client.clientType !== clientTypeFilter) return false;
@@ -5298,7 +5403,7 @@ Evidence Act (Cap 80), access and modifications are logged.
                             className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-700 font-medium outline-none focus:ring-2 focus:ring-brand-gold"
                           >
                             <option value="ALL">All Document Types ({bankAllDocs.length})</option>
-                            {(Object.keys(CLIENT_DOC_TYPE_META) as ClientDocumentType[]).map(key => (
+                            {getSortedClientDocTypes().map(key => (
                               <option key={key} value={key}>{CLIENT_DOC_TYPE_META[key].label}</option>
                             ))}
                           </select>
@@ -5456,7 +5561,7 @@ Evidence Act (Cap 80), access and modifications are logged.
           })()}
 
           {/* TAB 3: DOCUMENT SECURE VAULT */}
-          {activeTab === 'documents' && !isReceptionist && (() => {
+          {activeTab === 'documents' && !isReceptionist && canModule('documents') && (() => {
             const canSignDocs = currentUser.role === UserRole.SUPER_ADMIN;
             const signedCount = documents.filter(d => Boolean(d.digitalSignedBy)).length;
             const pendingCount = documents.length - signedCount;
@@ -5563,6 +5668,79 @@ Evidence Act (Cap 80), access and modifications are logged.
                   </div>
                 )}
 
+                {/* Request-based electronic signing queue */}
+                {(() => {
+                  const myRequests = signatureRequests.filter(r => r.signeeId === currentUser?.id && r.status === "PENDING");
+                  const sentRequests = signatureRequests.filter(r => r.requesterId === currentUser?.id).slice(0, 8);
+                  if (myRequests.length === 0 && sentRequests.length === 0) return null;
+                  return (
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                      {myRequests.length > 0 && (
+                        <div className="p-4 rounded-xl border border-sky-200 bg-sky-50/70 space-y-2">
+                          <div className="flex items-center gap-2 text-sky-900 font-bold text-xs">
+                            <FileSignature className="w-4 h-4 text-sky-700" />
+                            <span>Signature Requests For You ({myRequests.length})</span>
+                          </div>
+                          <div className="space-y-2 max-h-52 overflow-y-auto pr-1 no-scrollbar">
+                            {myRequests.map(req => (
+                              <div key={req.id} className="p-2.5 bg-white border border-sky-100 rounded-lg flex items-center justify-between gap-2">
+                                <div className="min-w-0">
+                                  <p className="text-xs font-semibold text-brand-blue truncate">{req.documentName}</p>
+                                  <p className="text-[10px] text-slate-500 truncate">
+                                    Requested by {req.requesterName}{req.message ? ` • ${req.message}` : ""}
+                                  </p>
+                                </div>
+                                <button
+                                  onClick={() => handleOpenSignatureRequest(req)}
+                                  className="px-2.5 py-1 bg-brand-blue text-brand-gold rounded text-[10.5px] font-bold flex items-center gap-1 shrink-0 cursor-pointer"
+                                >
+                                  <FileSignature className="w-3 h-3" /> Review &amp; Sign
+                                </button>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {sentRequests.length > 0 && (
+                        <div className="p-4 rounded-xl border border-slate-200 bg-white space-y-2">
+                          <div className="flex items-center gap-2 text-brand-blue font-bold text-xs">
+                            <Send className="w-4 h-4 text-brand-gold" />
+                            <span>Signature Requests You Sent ({sentRequests.length})</span>
+                          </div>
+                          <div className="space-y-2 max-h-52 overflow-y-auto pr-1 no-scrollbar">
+                            {sentRequests.map(req => (
+                              <div key={req.id} className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between gap-2">
+                                <div className="min-w-0">
+                                  <p className="text-xs font-semibold text-brand-blue truncate">{req.documentName}</p>
+                                  <p className="text-[10px] text-slate-500 truncate">
+                                    To {req.signeeName} • <span className={req.status === "PENDING" ? "text-amber-700" : "text-emerald-700"}>{req.status}</span>
+                                  </p>
+                                </div>
+                                {req.status === "PENDING" ? (
+                                  <button
+                                    onClick={() => handleCancelSignatureRequest(req)}
+                                    className="px-2 py-1 bg-white border border-slate-200 text-slate-600 rounded text-[10px] font-semibold shrink-0 cursor-pointer"
+                                  >
+                                    Cancel
+                                  </button>
+                                ) : (
+                                  <button
+                                    onClick={() => handleOpenSignatureRequest(req)}
+                                    className="px-2 py-1 bg-emerald-50 border border-emerald-200 text-emerald-700 rounded text-[10px] font-semibold shrink-0 cursor-pointer"
+                                  >
+                                    View
+                                  </button>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
+
                 {/* Collapsible Super Admin Seal & Signature Console */}
                 {showVaultSealPanel && renderAdminStampAndSignatureCard()}
 
@@ -5651,19 +5829,9 @@ Evidence Act (Cap 80), access and modifications are logged.
                         className="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-700 focus:outline-none focus:border-brand-gold"
                       >
                         <option value="ALL">All Categories</option>
-                        <option value="CONTRACT">Contracts</option>
-                        <option value="PLEADING">Court Pleadings</option>
-                        <option value="EVIDENCE">Evidence</option>
-                        <option value="COURT_ORDER">Court Orders</option>
-                        <option value="INVOICE">Invoices</option>
-                        <option value="OPINION">Legal Opinions</option>
-                        <option value="RECEIPT">Receipts</option>
-                        <option value="MARRIAGE">Marriages</option>
-                        <option value="BIRTH_CERTIFICATE">Birth Certificates</option>
-                        <option value="SUCCESSION_DOCUMENT">Succession Documents</option>
-                        <option value="GAZETTE_NOTICE">Gazette Notices</option>
-                        <option value="LAND_SHARE_DOCUMENT">Land Share Documents</option>
-                        <option value="ALLOTMENT">Allotments</option>
+                        {getSortedVaultCategories().map((key) => (
+                          <option key={key} value={key}>{VAULT_CATEGORY_META[key].label}</option>
+                        ))}
                       </select>
                     </div>
 
@@ -5870,14 +6038,17 @@ Evidence Act (Cap 80), access and modifications are logged.
                             ) : (
                               <div className="p-2 bg-amber-50/50 border border-amber-200/70 text-amber-800 rounded-lg text-[10.5px] flex items-center justify-between gap-2">
                                 <span>Awaiting Super Admin signature</span>
-                                {canSignDocs && (
-                                  <button
-                                    onClick={() => handleOpenDocForSigning(doc)}
-                                    className="px-2.5 py-1 bg-brand-blue hover:bg-brand-blue/90 text-brand-gold rounded text-[10px] font-bold flex items-center gap-1 shrink-0 cursor-pointer"
-                                  >
-                                    <FileSignature className="w-3 h-3" /> Sign &amp; Stamp
-                                  </button>
-                                )}
+                                <div className="flex items-center gap-1.5 shrink-0">
+                                  {renderSignatureRequestActions(doc)}
+                                  {canSignDocs && (
+                                    <button
+                                      onClick={() => handleOpenDocForSigning(doc)}
+                                      className="px-2.5 py-1 bg-brand-blue hover:bg-brand-blue/90 text-brand-gold rounded text-[10px] font-bold flex items-center gap-1 shrink-0 cursor-pointer"
+                                    >
+                                      <FileSignature className="w-3 h-3" /> Sign &amp; Stamp
+                                    </button>
+                                  )}
+                                </div>
                               </div>
                             )}
 
@@ -6039,6 +6210,7 @@ Evidence Act (Cap 80), access and modifications are logged.
                                     >
                                       <Download className="w-3 h-3" /> {doc.signedContentUrl ? "Signed Copy" : "Download"}
                                     </a>
+                                    {renderSignatureRequestActions(doc)}
                                     {canSignDocs && (
                                       <button
                                         onClick={() => handleOpenDocForSigning(doc)}
@@ -6072,7 +6244,7 @@ Evidence Act (Cap 80), access and modifications are logged.
           })()}
 
           {/* TAB 4: LEDGERS & BILLINGS */}
-          {activeTab === 'billing' && (() => {
+          {activeTab === 'billing' && canModule('billing') && (() => {
             const bq = billingSearchQuery.trim().toLowerCase();
             const filteredBillings = billings.filter(bill => {
               if (billingStatusFilter !== "ALL" && bill.status !== billingStatusFilter) return false;
@@ -6409,7 +6581,7 @@ Evidence Act (Cap 80), access and modifications are logged.
           })()}
 
           {/* TAB 5: MY CALENDAR — ADVOCATE KURUMI ESENDI OFFICE & CLIENT SCHEDULES */}
-          {activeTab === 'calendar' && canManageMyCalendar && (() => {
+          {activeTab === 'calendar' && canManageMyCalendar && canModule('calendar') && (() => {
             const calq = calendarSearchQuery.trim().toLowerCase();
             const getEventTypeMeta = (t: CalendarEvent['type']) => {
               switch (t) {
@@ -6813,7 +6985,7 @@ Evidence Act (Cap 80), access and modifications are logged.
           })()}
 
           {/* TAB 6: AI CO-PILOT ADVISORY / RESEARCH SANDBOX */}
-          {activeTab === 'ai' && !isReceptionist && (
+          {activeTab === 'ai' && !isReceptionist && canModule('ai') && (
             <div className="space-y-6">
               {renderAdminStampAndSignatureCard()}
               <div className="grid lg:grid-cols-12 gap-6">
@@ -7097,7 +7269,7 @@ Evidence Act (Cap 80), access and modifications are logged.
           )}
 
           {/* TAB 7: SECURE TEAM MESSENGER */}
-          {activeTab === 'messenger' && (() => {
+          {activeTab === 'messenger' && canModule('messenger') && (() => {
             const staffQuery = messengerStaffSearch.trim().toLowerCase();
             const msgQuery = messengerMsgSearch.trim().toLowerCase();
             const filteredStaff = users
@@ -7314,7 +7486,7 @@ Evidence Act (Cap 80), access and modifications are logged.
           })()}
 
           {/* TAB 8: IMMUTABLE AUDIT LOGS */}
-          {activeTab === 'audit' && !isReceptionist && (() => {
+          {activeTab === 'audit' && !isReceptionist && canModule('audit') && (() => {
             const aq = auditSearchQuery.trim().toLowerCase();
             const filteredAuditLogs = auditLogs.filter(log => {
               if (auditModuleFilter !== "ALL" && log.module !== auditModuleFilter) return false;
@@ -7436,7 +7608,7 @@ Evidence Act (Cap 80), access and modifications are logged.
           })()}
 
           {/* TAB: INTERNAL COMMUNICATIONS & ANNOUNCEMENTS MATRIX */}
-          {activeTab === 'memos' && (
+          {activeTab === 'memos' && canModule('memos') && (
             <div className="space-y-6">
               
               {/* Header Panel */}
@@ -7686,7 +7858,7 @@ Evidence Act (Cap 80), access and modifications are logged.
           )}
 
           {/* TAB 8: STAFF TASKS & PERFORMANCE MANAGEMENT MODULE */}
-          {activeTab === 'performance' && (
+          {activeTab === 'performance' && canModule('performance') && (
             <div className="space-y-6 animate-fade-in font-sans">
               
               {/* Header Panel */}
@@ -8804,7 +8976,7 @@ Evidence Act (Cap 80), access and modifications are logged.
           )}
 
           {/* TAB 11: LEAVE & AVAILABILITY WORKSPACE */}
-          {activeTab === 'leaves' && (
+          {activeTab === 'leaves' && canModule('leaves') && (
             <div className="space-y-6">
               {/* Header section with legal description and action button */}
               <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white p-6 rounded-xl border border-slate-200 shadow-sm transition-all hover:shadow-md">
@@ -9555,7 +9727,7 @@ Evidence Act (Cap 80), access and modifications are logged.
           )}
 
           {/* TAB 9: SYSTEM CONFIG & WORKFLOW RULES ENGINE */}
-          {activeTab === 'settings' && !isReceptionist && (
+          {activeTab === 'settings' && !isReceptionist && canModule('settings') && (
             <div className="space-y-6">
               {renderAdminStampAndSignatureCard()}
               <div className="grid lg:grid-cols-12 gap-6">
@@ -9576,7 +9748,7 @@ Evidence Act (Cap 80), access and modifications are logged.
                     <p className="text-xs text-slate-600 leading-relaxed mb-3">When a new litigation matter registers in the system, automatically dispatch:</p>
                     <ul className="text-xs space-y-1.5 text-slate-500 list-disc list-inside">
                       <li>Case precedent research & eKLR index assigned to <strong>Claire (Lawyer)</strong></li>
-                      <li>Statement of Facts & primary affidavits review assigned to <strong>Kurumi Esendi (Super Admin & Advocate)</strong></li>
+                      <li>Statement of Facts & primary affidavits review assigned to <strong>Kurumi Esendi (Admin & Advocate)</strong></li>
                       <li>Filing fee & retainer ledger preparation allocated to <strong>Macharia (Accountant)</strong></li>
                     </ul>
                   </div>
@@ -9671,6 +9843,16 @@ Evidence Act (Cap 80), access and modifications are logged.
               {renderGoogleCalendarSyncSubsystem()}
               
             </div>
+          )}
+
+          {/* TAB 10: STAFF & ROLE MODULE ACCESS CONTROL */}
+          {activeTab === 'staff' && currentUser.role === UserRole.SUPER_ADMIN && canModule('staff') && (
+            <StaffAccessManager
+              currentUser={currentUser}
+              users={users}
+              onUsersChanged={systemInitLoad}
+              onPermissionsChange={setRolePermissions}
+            />
           )}
 
         </main>
@@ -9836,7 +10018,7 @@ Evidence Act (Cap 80), access and modifications are logged.
                 <span className="font-bold flex items-center gap-1.5 mb-1 text-brand-blue uppercase font-mono tracking-wider">
                   <Zap className="w-4 h-4 text-brand-gold shrink-0" /> Autonomous Rules trigger pre-empt:
                 </span>
-                <p>Registering this folder will instantly launch trigger action parameters matching **{newCaseData.category}** rules, generating automated action requests for the Super Admin & Advocate, Lawyers, and Accounting.</p>
+                <p>Registering this folder will instantly launch trigger action parameters matching **{newCaseData.category}** rules, generating automated action requests for the Super Admin, Admin & Advocate, Lawyers, and Accounting.</p>
               </div>
 
               <div className="flex justify-end gap-3 pt-4 border-t border-slate-100">
@@ -9859,17 +10041,102 @@ Evidence Act (Cap 80), access and modifications are logged.
         </div>
       )}
 
+      {/* Request Signature Modal */}
+      {requestSignatureDoc && (
+        <div className="fixed inset-0 bg-black/70 backdrop-blur-xs z-[65] flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl shadow-2xl w-full max-w-lg overflow-hidden font-sans">
+            <div className="px-5 py-4 bg-brand-blue text-white flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2 min-w-0">
+                <Send className="w-4 h-4 text-brand-gold shrink-0" />
+                <div className="min-w-0">
+                  <h3 className="text-sm font-bold truncate">Request Electronic Signature</h3>
+                  <p className="text-[10px] text-slate-300 truncate">{requestSignatureDoc.name}</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setRequestSignatureDoc(null)}
+                className="p-1 text-slate-300 hover:text-white cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4 text-xs">
+              <div>
+                <label className="block text-[10px] font-mono uppercase text-slate-500 mb-1.5">Signee</label>
+                <select
+                  value={signatureSigneeId}
+                  onChange={(e) => setSignatureSigneeId(e.target.value)}
+                  className="w-full px-3 py-2.5 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-brand-blue outline-none focus:ring-2 focus:ring-brand-gold cursor-pointer"
+                >
+                  <option value="">Select a staff member...</option>
+                  {users.filter(u => u.status === "ACTIVE").map(u => (
+                    <option key={u.id} value={u.id}>
+                      {u.name} — {u.role.replace("_", " ")} ({u.email})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-mono uppercase text-slate-500 mb-1.5">
+                  Message to signee (optional)
+                </label>
+                <textarea
+                  value={signatureRequestMessage}
+                  onChange={(e) => setSignatureRequestMessage(e.target.value)}
+                  rows={3}
+                  placeholder="Please review and sign at your earliest convenience."
+                  className="w-full px-3 py-2.5 bg-white border border-slate-200 rounded-lg text-xs outline-none focus:ring-2 focus:ring-brand-gold resize-none"
+                />
+              </div>
+
+              <div className="p-3 bg-sky-50 border border-sky-200 rounded-lg text-[11px] text-sky-900 leading-relaxed">
+                The signee will receive an in-app notification and a direct signing link. They must sign in with their own staff credentials before they can sign.
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                <button
+                  onClick={() => setRequestSignatureDoc(null)}
+                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded text-xs cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleSendSignatureRequest}
+                  disabled={!signatureSigneeId || requestSignatureBusy}
+                  className="px-4 py-2 bg-brand-blue hover:bg-brand-blue/90 text-brand-gold font-bold rounded text-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  {requestSignatureBusy ? "Sending..." : "Send Signature Request"}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Interactive Document Viewer & Super Admin Signing Studio */}
       {viewingDoc && (
         <DocumentSignerModal
+          key={`${viewingDoc.id}-${signatureRequestForSigning?.id || "direct"}`}
           doc={viewingDoc}
           currentUser={currentUser}
           firmSettings={firmSettings}
           onUpdateFirmSettings={handleUpdateFirmSettings}
           initialSigningMode={viewingDocSigningMode}
+          signatureRequest={signatureRequestForSigning}
+          onSignatureRequestSigned={(updatedDoc, request) => {
+            setViewingDoc(updatedDoc);
+            setDocuments(prev => prev.map(d => (d.id === updatedDoc.id ? updatedDoc : d)));
+            setSignatureRequestForSigning(null);
+            showDocNotice("success", `Your signature was submitted for "${updatedDoc.name}" (${request.status}).`);
+            systemInitLoad();
+          }}
           onClose={() => {
             setViewingDoc(null);
             setViewingDocSigningMode(false);
+            setSignatureRequestForSigning(null);
           }}
           onSaved={(updatedDoc) => {
             setViewingDoc(updatedDoc);
@@ -10128,19 +10395,9 @@ Evidence Act (Cap 80), access and modifications are logged.
                     onChange={(e) => setNewDocFile({ ...newDocFile, category: e.target.value as Document['category'] })}
                     className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-brand-gold"
                   >
-                    <option value="CONTRACT">Contract</option>
-                    <option value="PLEADING">Court Pleading / Affidavit</option>
-                    <option value="EVIDENCE">Evidence Exhibit</option>
-                    <option value="COURT_ORDER">Court Order / Judgement</option>
-                    <option value="INVOICE">Invoice</option>
-                    <option value="OPINION">Legal Opinion</option>
-                    <option value="RECEIPT">Receipt</option>
-                    <option value="MARRIAGE">Marriages</option>
-                    <option value="BIRTH_CERTIFICATE">Birth Certificates</option>
-                    <option value="SUCCESSION_DOCUMENT">Succession Documents</option>
-                    <option value="GAZETTE_NOTICE">Gazette Notices</option>
-                    <option value="LAND_SHARE_DOCUMENT">Land Share Documents</option>
-                    <option value="ALLOTMENT">Allotments</option>
+                    {getSortedVaultCategories().map((key) => (
+                      <option key={key} value={key}>{VAULT_CATEGORY_META[key].label}</option>
+                    ))}
                   </select>
                 </div>
 
@@ -11035,7 +11292,7 @@ Evidence Act (Cap 80), access and modifications are logged.
                     onChange={(e) => setNewClientDocForm({ ...newClientDocForm, docType: e.target.value as ClientDocumentType })}
                     className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-brand-gold outline-none bg-white"
                   >
-                    {(Object.keys(CLIENT_DOC_TYPE_META) as ClientDocumentType[]).map(key => (
+                    {getSortedClientDocTypes().map(key => (
                       <option key={key} value={key}>{CLIENT_DOC_TYPE_META[key].label}</option>
                     ))}
                   </select>

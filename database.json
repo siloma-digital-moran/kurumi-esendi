@@ -1,1160 +1,217 @@
 {
+  "audit": [],
+  "cases": [],
+  "tasks": [],
   "users": [
     {
       "id": "usr_admin",
-      "email": "admin@kurumiesendi.com",
-      "name": "Kurumi Esendi",
+      "email": "info@digitalmoran.africa",
+      "name": "Digital Moran",
       "role": "SUPER_ADMIN",
       "status": "ACTIVE",
-      "mfaEnabled": true,
+      "mfaEnabled": false,
+      "password": "1234",
       "phone": "+254 711 000111",
-      "barNumber": "LSK/2012/10492",
-      "department": "Super Admin & Advocate",
-      "createdAt": "2026-06-06T09:07:49.187Z"
+      "department": "Super Admin",
+      "createdAt": "2026-12-21T08:35:02.452Z"
     },
     {
       "id": "usr_advocate",
-      "email": "claire@kurumiesendi.com",
-      "name": "Claire",
-      "role": "LAWYER",
+      "email": "admin@kurumiesendi.com",
+      "name": "Kurumi Esendi",
+      "role": "ADVOCATE",
       "status": "ACTIVE",
       "mfaEnabled": false,
+      "password": "1234",
       "phone": "+254 733 000333",
-      "department": "Legal & Litigation",
-      "createdAt": "2026-06-06T09:07:49.187Z"
-    },
-    {
-      "id": "usr_accountant",
-      "email": "macharia@kurumiesendi.com",
-      "name": "Macharia",
-      "role": "ACCOUNTANT",
-      "status": "ACTIVE",
-      "mfaEnabled": false,
-      "phone": "+254 766 000666",
-      "department": "Finance & Accounting",
-      "createdAt": "2026-06-06T09:07:49.187Z"
-    },
-    {
-      "id": "usr_receptionist",
-      "email": "yvonne@kurumiesendi.com",
-      "name": "Yvonne",
-      "role": "RECEPTIONIST",
-      "status": "ACTIVE",
-      "mfaEnabled": false,
-      "phone": "+254 744 000444",
-      "department": "Front Desk & Reception",
-      "createdAt": "2026-06-06T09:07:49.187Z"
-    },
-    {
-      "id": "usr_client",
-      "email": "client@amanianagroltd.com",
-      "name": "Amani Agro Ltd (Director)",
-      "role": "CLIENT",
-      "status": "ACTIVE",
-      "mfaEnabled": false,
-      "phone": "+254 700 999888",
-      "department": "Client Access",
-      "createdAt": "2026-06-06T09:07:49.187Z"
+      "barNumber": "LSK/2012/10492",
+      "department": "Admin & Advocate",
+      "createdAt": "2026-12-21T08:35:02.452Z"
     }
   ],
-  "cases": [
-    {
-      "id": "case_001",
-      "caseNumber": "KSCA/CIVIL/2026/042",
-      "title": "Amani Agro Ltd vs. Kenya Revenue Authority",
-      "description": "Tax Appeal contesting VAT assessment on imported agricultural inputs. Argued under Section 34 of the Tax Procedures Act.",
-      "clientName": "Amani Agro Ltd",
-      "clientId": "usr_client",
-      "opposingParty": "Kenya Revenue Authority (KRA)",
-      "opposingCounsel": "KRA Legal Services Dept",
-      "courtName": "Tax Appeals Tribunal, Nairobi",
-      "judgeName": "Hon. Commissioner Muriithi",
-      "status": "OPEN",
-      "priority": "HIGH",
-      "category": "LITIGATION",
-      "valueAmount": 18500000,
-      "assignedAdvocateId": "usr_admin",
-      "dateFiled": "2026-03-12",
-      "nextHearingDate": "2026-06-18",
-      "lastSummary": "Awaiting final written submissions from the appellant regarding industrial designation of the classified machinery parts.",
-      "timeline": [
-        {
-          "id": "tl_1",
-          "title": "Petition Drafted",
-          "description": "Initial Statement of Facts drafted by Lawyer Claire and reviewed by Super Admin & Advocate Kurumi Esendi.",
-          "timestamp": "2026-03-10T10:00:00Z",
-          "userId": "usr_advocate",
-          "userName": "Claire",
-          "type": "NOTE_ADDED"
-        },
-        {
-          "id": "tl_2",
-          "title": "Appeal Filed",
-          "description": "Kurumi Esendi and Claire filed the Statement of Appeal at the Tax Appeals Tribunal; filing fees reconciled by Accountant Macharia.",
-          "timestamp": "2026-03-12T14:30:00Z",
-          "userId": "usr_admin",
-          "userName": "Kurumi Esendi",
-          "type": "STATUS_CHANGE"
-        }
-      ],
-      "createdAt": "2026-03-10T09:00:00Z"
-    },
-    {
-      "id": "case_002",
-      "caseNumber": "LKC/COMM/2026/089",
-      "title": "Commercial Lease Agreement - KenGen Energy",
-      "description": "Drafting, reviewing, and negotiation of a 99-year commercial lease for the geothermal exploration buffer zones.",
-      "clientName": "KenGen Energy Solutions",
-      "clientId": "usr_client",
-      "opposingParty": "Naivasha Community Land Trust",
-      "opposingCounsel": "Kamau & Partners Advocates",
-      "courtName": "N/A - Conveyancing Registry",
-      "status": "UNDER_REVIEW",
-      "priority": "MEDIUM",
-      "category": "CONVEYANCING",
-      "valueAmount": 450000000,
-      "assignedAdvocateId": "usr_admin",
-      "dateFiled": "2026-04-05",
-      "lastSummary": "KenGen legal committee has approved draft version 3. Land Registry coordinate validation is underway by Maasai buffer surveyors.",
-      "timeline": [
-        {
-          "id": "tl_3",
-          "title": "Deed Search Done",
-          "description": "Official registry searches retrieved from Ministry of Lands showing clean title parcel 8943/Naivasha.",
-          "timestamp": "2026-04-06T11:20:00Z",
-          "userId": "usr_advocate",
-          "userName": "Claire",
-          "type": "DOCUMENT_UPLOAD"
-        }
-      ],
-      "createdAt": "2026-04-05T08:00:00Z"
-    },
-    {
-      "id": "case_003",
-      "caseNumber": "MILIMANI/CR/2026/1102",
-      "title": "State vs. Alfred Njoroge (Director of Baraka Real Estate)",
-      "description": "Misappropriation of escrow fund allegations. Client maintains funds were locked in planning holdback.",
-      "clientName": "Alfred Njoroge",
-      "clientId": "usr_client",
-      "opposingParty": "State (DPP Prosecution)",
-      "courtName": "Milimani Anti-Corruption Court No. 4",
-      "judgeName": "Hon. Chief Magistrate Wandere",
-      "status": "IN_COURT",
-      "priority": "URGENT",
-      "category": "CRIMINAL",
-      "valueAmount": 12000000,
-      "assignedAdvocateId": "usr_admin",
-      "dateFiled": "2026-05-18",
-      "nextHearingDate": "2026-06-12",
-      "lastSummary": "Cross examination of prosecuting bank examiner scheduled. Bail conditions met. Advocate is preparing client briefs.",
-      "timeline": [
-        {
-          "id": "tl_4",
-          "title": "Bail Approved",
-          "description": "Court approved cash bail of Kes 1,000,000. Court receipt No. MIL-590214 logged with Finance (Macharia).",
-          "timestamp": "2026-05-19T09:00:00Z",
-          "userId": "usr_admin",
-          "userName": "Kurumi Esendi",
-          "type": "HEARING"
-        }
-      ],
-      "createdAt": "2026-05-18T10:00:00Z"
-    },
-    {
-      "id": "case_004",
-      "caseNumber": "KEA/ELRC/2026/214",
-      "title": "Wanjiku Njoroge vs. Rift Valley Logistics Ltd",
-      "description": "Claim for unfair termination, unpaid terminal dues, and failure to conduct a Section 41 disciplinary hearing under the Employment Act (2007) and Article 41 of the Constitution of Kenya.",
-      "clientName": "Wanjiku Njoroge",
-      "clientId": "usr_client",
-      "opposingParty": "Rift Valley Logistics Ltd",
-      "opposingCounsel": "Ochieng & Associates Advocates",
-      "courtName": "Employment & Labour Relations Court (ELRC), Milimani Nairobi",
-      "judgeName": "Hon. Lady Justice Wasilwa",
-      "status": "AWAITING_HEARING",
-      "priority": "HIGH",
-      "category": "EMPLOYMENT",
-      "valueAmount": 3450000,
-      "assignedAdvocateId": "usr_admin",
-      "dateFiled": "2026-05-22",
-      "nextHearingDate": "2026-07-09",
-      "lastSummary": "Memorandum of Claim and Verifying Affidavit filed on Judiciary CTS. Computation of 12 months' gross salary compensation under Section 49(1)(c) Employment Act prepared.",
-      "timeline": [
-        {
-          "id": "tl_5",
-          "title": "ELRC Cause Filed",
-          "description": "Memorandum of Claim filed via Judiciary CTS under Section 41 & 45 of the Employment Act (2007).",
-          "timestamp": "2026-05-22T11:15:00Z",
-          "userId": "usr_advocate",
-          "userName": "Claire",
-          "type": "STATUS_CHANGE"
-        }
-      ],
-      "createdAt": "2026-05-22T10:30:00Z"
-    },
-    {
-      "id": "case_005",
-      "caseNumber": "KEA/FAM/2026/118",
-      "title": "In the Matter of the Estate of the Late Ezekiel Mutiso (Succession Cause)",
-      "description": "Petition for Grant of Letters of Administration Intestate under the Law of Succession Act (Cap 160) covering matrimonial home and agricultural parcels in Machakos and Nairobi.",
-      "clientName": "Beatrice Mutiso (Widow & Petitioner)",
-      "clientId": "usr_client",
-      "opposingParty": "Public / Objector Estate Notice",
-      "courtName": "High Court Family Division, Milimani Law Courts",
-      "judgeName": "Hon. Justice Mugure Thande",
-      "status": "OPEN",
-      "priority": "MEDIUM",
-      "category": "FAMILY",
-      "assignedAdvocateId": "usr_admin",
-      "dateFiled": "2026-05-28",
-      "nextHearingDate": "2026-07-21",
-      "lastSummary": "Forms P&A 80, P&A 5, and Chief's Letter lodged at the Family Division Registry. Awaiting expiry of the 30-day Kenya Gazette objection period.",
-      "timeline": [
-        {
-          "id": "tl_6",
-          "title": "Petition & Chief's Letter Lodged",
-          "description": "Submitted Petition for Letters of Administration Intestate (Cap 160) and awaited Kenya Gazette publication.",
-          "timestamp": "2026-05-28T09:45:00Z",
-          "userId": "usr_advocate",
-          "userName": "Claire",
-          "type": "NOTE_ADDED"
-        }
-      ],
-      "createdAt": "2026-05-28T09:00:00Z"
-    },
-    {
-      "id": "case_006",
-      "caseNumber": "KEA/AGREE/2026/051",
-      "title": "Joint Venture & Shareholders Agreement - Savannah FinTech Ltd",
-      "description": "Drafting, statutory vetting, and execution of Shareholders Agreement and IP Licensing Deed under the Law of Contract Act (Cap 23) and Companies Act (2015).",
-      "clientName": "Savannah FinTech Holdings Ltd",
-      "clientId": "usr_client",
-      "opposingParty": "Lakeview Capital Partners",
-      "opposingCounsel": "Muthoni & Karanja Advocates",
-      "status": "OPEN",
-      "priority": "MEDIUM",
-      "category": "AGREEMENTS",
-      "assignedAdvocateId": "usr_admin",
-      "dateFiled": "2026-06-01",
-      "lastSummary": "Pre-emption rights, drag-along clauses, and Nairobi Centre for International Arbitration (NCIA) dispute clause vetted under Kenyan corporate law.",
-      "timeline": [
-        {
-          "id": "tl_7",
-          "title": "Draft Vetted Under Cap 23",
-          "description": "Counterparty redlines reviewed against Companies Act (2015) and Stamp Duty Act requirements.",
-          "timestamp": "2026-06-02T14:00:00Z",
-          "userId": "usr_advocate",
-          "userName": "Claire",
-          "type": "DOCUMENT_UPLOAD"
-        }
-      ],
-      "createdAt": "2026-06-01T11:00:00Z"
-    }
-  ],
-  "tasks": [
-    {
-      "id": "tsk_1",
-      "caseId": "case_001",
-      "caseTitle": "Amani Agro Ltd vs. Kenya Revenue Authority",
-      "title": "Prepare Tribunal Submissions Paper",
-      "description": "Summarize decisions of the East African Court of Justice concerning VAT classifications on bio-fertilizer imports.",
-      "assignedToId": "usr_advocate",
-      "assignedToName": "Claire",
-      "dueDate": "2026-06-10",
-      "status": "PENDING",
-      "priority": "HIGH",
-      "automated": true,
-      "createdAt": "2026-06-06T09:07:49.187Z"
-    },
-    {
-      "id": "tsk_2",
-      "caseId": "case_001",
-      "caseTitle": "Amani Agro Ltd vs. Kenya Revenue Authority",
-      "title": "Approve & Sign Final Written Submissions",
-      "description": "Final Super Admin & Advocate review and execution prior to filing at the Tax Tribunal registry.",
-      "assignedToId": "usr_admin",
-      "assignedToName": "Kurumi Esendi",
-      "dueDate": "2026-06-15",
-      "status": "PENDING",
-      "priority": "HIGH",
-      "automated": false,
-      "createdAt": "2026-06-06T09:07:49.187Z"
-    },
-    {
-      "id": "tsk_3",
-      "caseId": "case_003",
-      "caseTitle": "State vs. Alfred Njoroge (Baraka)",
-      "title": "Review Prosecution Witness Statements",
-      "description": "Compare bank audit examiner's affidavits with private accounting ledger timestamps to highlight logical discrepancies.",
-      "assignedToId": "usr_advocate",
-      "assignedToName": "Claire",
-      "dueDate": "2026-06-08",
-      "status": "IN_PROGRESS",
-      "priority": "URGENT",
-      "automated": true,
-      "createdAt": "2026-06-06T09:07:49.187Z"
-    },
-    {
-      "id": "tsk_4",
-      "caseId": "case_002",
-      "caseTitle": "Commercial Lease Agreement - KenGen Energy",
-      "title": "Assess Stamp Duty & Issue Fee Note",
-      "description": "Compute Stamp Duty (Cap 480) and Advocates Remuneration Order fees for the KenGen commercial lease.",
-      "assignedToId": "usr_accountant",
-      "assignedToName": "Macharia",
-      "dueDate": "2026-06-25",
-      "status": "PENDING",
-      "priority": "MEDIUM",
-      "automated": true,
-      "createdAt": "2026-06-06T09:07:49.187Z"
-    },
-    {
-      "id": "tsk_5",
-      "caseId": "",
-      "caseTitle": "Other: Front Desk Operations",
-      "title": "Confirm Client Consultation Appointments & Dispatch Receipts",
-      "description": "Confirm upcoming client reception slots on the Court & Chambers calendar and log courier deliveries.",
-      "assignedToId": "usr_receptionist",
-      "assignedToName": "Yvonne",
-      "dueDate": "2026-06-12",
-      "status": "PENDING",
-      "priority": "MEDIUM",
-      "automated": false,
-      "createdAt": "2026-06-06T09:07:49.187Z"
-    }
-  ],
-  "documents": [
-    {
-      "id": "doc_1",
-      "caseId": "case_001",
-      "caseTitle": "Amani Agro Ltd vs. Kenya Revenue Authority",
-      "name": "Appeal_KRA_Agrobiologicals.pdf",
-      "category": "PLEADING",
-      "fileType": "application/pdf",
-      "size": 2450122,
-      "uploadedBy": "usr_advocate",
-      "uploadedByName": "Claire",
-      "uploadedAt": "2026-03-12T11:15:00Z",
-      "version": 1,
-      "tagList": [
-        "VAT",
-        "TaxAppeal",
-        "BioImports"
-      ],
-      "digitalSignedBy": "Kurumi Esendi",
-      "digitalSignedAt": "2026-03-12T12:00:00Z"
-    },
-    {
-      "id": "doc_2",
-      "caseId": "case_002",
-      "caseTitle": "Commercial Lease Agreement - KenGen Energy",
-      "name": "KenGen_Buffer_Lease_Draft_V3.docx",
-      "category": "CONTRACT",
-      "fileType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-      "size": 894320,
-      "uploadedBy": "usr_advocate",
-      "uploadedByName": "Claire",
-      "uploadedAt": "2026-04-18T16:04:00Z",
-      "version": 3,
-      "tagList": [
-        "Lease",
-        "KenGen",
-        "Naivasha"
-      ]
-    },
-    {
-      "id": "doc_3",
-      "caseId": "case_003",
-      "caseTitle": "State vs. Alfred Njoroge (Baraka)",
-      "name": "MIL-590214_BailReceipt.pdf",
-      "category": "RECEIPT",
-      "fileType": "application/pdf",
-      "size": 512000,
-      "uploadedBy": "usr_accountant",
-      "uploadedByName": "Macharia",
-      "uploadedAt": "2026-05-19T09:45:00Z",
-      "version": 1,
-      "tagList": [
-        "Bail",
-        "Receipt",
-        "Finance"
-      ]
-    }
-  ],
-  "billing": [
-    {
-      "id": "inv_001",
-      "invoiceNumber": "LEX-2026-015",
-      "clientId": "usr_client",
-      "clientName": "Amani Agro Ltd",
-      "caseId": "case_001",
-      "caseTitle": "Amani Agro Ltd vs. Kenya Revenue Authority",
-      "amount": 350000,
-      "taxAmount": 56000,
-      "totalAmount": 406000,
-      "status": "PAID",
-      "paymentMethod": "M-PESA",
-      "paymentReference": "MPASA_RG89045K4",
-      "issuedDate": "2026-05-02",
-      "dueDate": "2026-05-16",
-      "paidDate": "2026-05-05T10:14:00Z",
-      "lineItems": [
-        {
-          "id": "li_1",
-          "description": "Litigation Retainer Fee - Q2 2026",
-          "quantity": 1,
-          "rate": 250000,
-          "amount": 250000
-        },
-        {
-          "id": "li_2",
-          "description": "Tax Advisory Consultation Hours",
-          "quantity": 5,
-          "rate": 20000,
-          "amount": 100000
-        }
-      ],
-      "notes": "M-Pesa payment processed successfully. Thank you for doing business with Kurumi Esendi Advocates."
-    },
-    {
-      "id": "inv_002",
-      "invoiceNumber": "LEX-2026-024",
-      "clientId": "usr_client",
-      "clientName": "KenGen Energy Solutions",
-      "caseId": "case_002",
-      "caseTitle": "Commercial Lease Agreement - KenGen Energy",
-      "amount": 850000,
-      "taxAmount": 136000,
-      "totalAmount": 986000,
-      "status": "SENT",
-      "issuedDate": "2026-05-25",
-      "dueDate": "2026-06-25",
-      "lineItems": [
-        {
-          "id": "li_3",
-          "description": "Conveyancing Draft Review & Title Search Advisory",
-          "quantity": 1,
-          "rate": 500000,
-          "amount": 500000
-        },
-        {
-          "id": "li_4",
-          "description": "Negotiation Meetings & Escrow Legal Handling",
-          "quantity": 7,
-          "rate": 50000,
-          "amount": 350000
-        }
-      ],
-      "notes": "Fee outline for Stage 1 lease filing."
-    }
-  ],
-  "events": [
-    {
-      "id": "ev_1",
-      "title": "Client Consultation — Digital Moran Agency",
-      "description": "Review agency retainer deliverables, brand protection filings, and commercial contract instructions.",
-      "start": "2026-11-16T09:30:00Z",
-      "end": "2026-11-16T11:00:00Z",
-      "type": "CLIENT_MEETING",
-      "clientName": "Digital Moran Agency",
-      "attendeeIds": [
-        "usr_admin",
-        "usr_advocate"
-      ],
-      "location": "Boardroom",
-      "scheduledById": "usr_advocate",
-      "scheduledByName": "Claire",
-      "ownerName": "Kurumi Esendi",
-      "status": "SCHEDULED",
-      "remindersSent": true
-    },
-    {
-      "id": "ev_2",
-      "title": "Conveyancing Completion & Deed Execution Activity",
-      "description": "Internal chambers activity: review KenGen commercial lease schedules, engrossment checks, and client signing prep.",
-      "start": "2026-11-18T11:00:00Z",
-      "end": "2026-11-18T12:30:00Z",
-      "type": "OFFICE_ACTIVITY",
-      "caseId": "case_002",
-      "caseTitle": "Commercial Lease Agreement - KenGen Energy",
-      "clientName": "KenGen Energy",
-      "attendeeIds": [
-        "usr_admin",
-        "usr_advocate"
-      ],
-      "location": "Advocate's Meeting",
-      "scheduledById": "usr_advocate",
-      "scheduledByName": "Claire",
-      "ownerName": "Kurumi Esendi",
-      "status": "SCHEDULED",
-      "remindersSent": true
-    },
-    {
-      "id": "ev_3",
-      "title": "Weekly Chambers Strategy & Office Schedule Meeting",
-      "description": "Office coordination meeting with Claire and Macharia on weekly client consultations, active deliverables, and billing milestones.",
-      "start": "2026-11-20T14:00:00Z",
-      "end": "2026-11-20T15:30:00Z",
-      "type": "INTERNAL_MEETING",
-      "attendeeIds": [
-        "usr_admin",
-        "usr_advocate",
-        "usr_accountant"
-      ],
-      "location": "Boardroom",
-      "scheduledById": "usr_admin",
-      "scheduledByName": "Kurumi Esendi",
-      "ownerName": "Kurumi Esendi",
-      "status": "SCHEDULED",
-      "remindersSent": false
-    }
-  ],
-  "audit": [
-    {
-      "id": "aud_1794687238109",
-      "timestamp": "2026-11-14T20:13:58.109Z",
-      "userId": "usr_admin",
-      "userName": "Kurumi Esendi",
-      "userRole": "SUPER_ADMIN",
-      "action": "SETTINGS_UPDATE",
-      "module": "SETTINGS",
-      "details": "Super Admin Kurumi Esendi updated firm official legal stamp and signature credentials.",
-      "ipAddress": "127.0.0.1"
-    },
-    {
-      "id": "aud_1794672504552",
-      "timestamp": "2026-11-14T16:08:24.552Z",
-      "userId": "usr_admin",
-      "userName": "Kurumi Esendi",
-      "userRole": "SUPER_ADMIN",
-      "action": "DOCUMENT_DELETE",
-      "module": "DOCUMENT",
-      "details": "Removed document \"Motor_Vehicle_Sale_Agreement_Test.pdf\" from Document Vault.",
-      "ipAddress": "127.0.0.1"
-    },
-    {
-      "id": "aud_1794672504536",
-      "timestamp": "2026-11-14T16:08:24.536Z",
-      "userId": "usr_admin",
-      "userName": "Kurumi Esendi",
-      "userRole": "SUPER_ADMIN",
-      "action": "DOCUMENT_UPLOAD",
-      "module": "DOCUMENT",
-      "details": "NOTIFICATION FOR SUPER ADMIN: User Kurumi Esendi (SUPER_ADMIN) uploaded file \"Motor_Vehicle_Sale_Agreement_Test.pdf\" (Motor Vehicle Sale Agreement) into directory: General Documents",
-      "ipAddress": "127.0.0.1"
-    },
-    {
-      "id": "aud_1794669877708",
-      "timestamp": "2026-11-14T15:24:37.708Z",
-      "userId": "usr_advocate",
-      "userName": "Claire",
-      "userRole": "LAWYER",
-      "action": "CALENDAR_DELETE",
-      "module": "CALENDAR",
-      "details": "Claire removed schedule \"Valid Boardroom Test\" from Kurumi Esendi's Calendar.",
-      "ipAddress": "127.0.0.1"
-    },
-    {
-      "id": "aud_1794669877699",
-      "timestamp": "2026-11-14T15:24:37.699Z",
-      "userId": "usr_advocate",
-      "userName": "Claire",
-      "userRole": "LAWYER",
-      "action": "CALENDAR_SCHEDULE",
-      "module": "CALENDAR",
-      "details": "Claire scheduled \"Valid Boardroom Test\" (CLIENT_MEETING) on Kurumi Esendi's Calendar for 2026-11-21 at Boardroom.",
-      "ipAddress": "127.0.0.1"
-    },
-    {
-      "id": "aud_1794669877699",
-      "timestamp": "2026-11-14T15:24:37.699Z",
-      "userId": "usr_advocate",
-      "userName": "Claire",
-      "userRole": "LAWYER",
-      "action": "CALENDAR_PUSH_ALERT",
-      "module": "CALENDAR",
-      "details": "Pushed blinking red calendar alert to Kurumi Esendi for \"Valid Boardroom Test\" on Saturday, 2026-11-21 at 10:00–11:00.",
-      "ipAddress": "127.0.0.1"
-    },
-    {
-      "id": "aud_1794669383145",
-      "timestamp": "2026-11-14T15:16:23.145Z",
-      "userId": "usr_advocate",
-      "userName": "Claire",
-      "userRole": "LAWYER",
-      "action": "CALENDAR_DELETE",
-      "module": "CALENDAR",
-      "details": "Claire removed schedule \"Shareholders Agreement Review — Digital Moran Agency\" from Kurumi Esendi's Calendar.",
-      "ipAddress": "127.0.0.1"
-    },
-    {
-      "id": "aud_1794669383138",
-      "timestamp": "2026-11-14T15:16:23.138Z",
-      "userId": "usr_admin",
-      "userName": "Kurumi Esendi",
-      "userRole": "SUPER_ADMIN",
-      "action": "CALENDAR_ALERT_ACK",
-      "module": "CALENDAR",
-      "details": "Kurumi Esendi acknowledged schedule alert for \"Shareholders Agreement Review — Digital Moran Agency\" (Friday, 2026-11-20 10:30).",
-      "ipAddress": "127.0.0.1"
-    },
-    {
-      "id": "aud_1794669383106",
-      "timestamp": "2026-11-14T15:16:23.106Z",
-      "userId": "usr_advocate",
-      "userName": "Claire",
-      "userRole": "LAWYER",
-      "action": "CALENDAR_SCHEDULE",
-      "module": "CALENDAR",
-      "details": "Claire scheduled \"Shareholders Agreement Review — Digital Moran Agency\" (CLIENT_MEETING) on Kurumi Esendi's Calendar for 2026-11-20.",
-      "ipAddress": "127.0.0.1"
-    },
-    {
-      "id": "aud_1794669383106",
-      "timestamp": "2026-11-14T15:16:23.106Z",
-      "userId": "usr_advocate",
-      "userName": "Claire",
-      "userRole": "LAWYER",
-      "action": "CALENDAR_PUSH_ALERT",
-      "module": "CALENDAR",
-      "details": "Pushed blinking red calendar alert to Kurumi Esendi for \"Shareholders Agreement Review — Digital Moran Agency\" on Friday, 2026-11-20 at 10:30–12:00.",
-      "ipAddress": "127.0.0.1"
-    },
-    {
-      "id": "aud_1794668829583",
-      "timestamp": "2026-11-14T15:07:09.583Z",
-      "userId": "usr_advocate",
-      "userName": "Claire",
-      "userRole": "LAWYER",
-      "action": "CALENDAR_DELETE",
-      "module": "CALENDAR",
-      "details": "Claire removed schedule \"Client Review Call — Smoke Test\" from Kurumi Esendi's Calendar.",
-      "ipAddress": "127.0.0.1"
-    },
-    {
-      "id": "aud_1794668829578",
-      "timestamp": "2026-11-14T15:07:09.578Z",
-      "userId": "usr_admin",
-      "userName": "Kurumi Esendi",
-      "userRole": "SUPER_ADMIN",
-      "action": "CALENDAR_UPDATE",
-      "module": "CALENDAR",
-      "details": "Kurumi Esendi updated schedule \"Client Review Call — Smoke Test\" on Kurumi Esendi's Calendar.",
-      "ipAddress": "127.0.0.1"
-    },
-    {
-      "id": "aud_1794668829558",
-      "timestamp": "2026-11-14T15:07:09.558Z",
-      "userId": "usr_advocate",
-      "userName": "Claire",
-      "userRole": "LAWYER",
-      "action": "CALENDAR_SCHEDULE",
-      "module": "CALENDAR",
-      "details": "Claire scheduled \"Client Review Call — Smoke Test\" (CLIENT_MEETING) on Kurumi Esendi's Calendar for 2026-11-22.",
-      "ipAddress": "127.0.0.1"
-    },
-    {
-      "id": "aud_1781280139553",
-      "timestamp": "2026-06-12T16:02:19.553Z",
-      "userId": "usr_admin",
-      "userName": "Kurumi Esendi",
-      "userRole": "SUPER_ADMIN",
-      "action": "MFA_VERIFIED",
-      "module": "AUTH",
-      "details": "MFA security token verified for Kurumi Esendi",
-      "ipAddress": "127.0.0.1"
-    },
-    {
-      "id": "aud_1781280130811",
-      "timestamp": "2026-06-12T16:02:10.812Z",
-      "userId": "usr_admin",
-      "userName": "Kurumi Esendi",
-      "userRole": "SUPER_ADMIN",
-      "action": "LOGIN_ATTEMPT",
-      "module": "AUTH",
-      "details": "User Kurumi Esendi authenticated successfully with password.",
-      "ipAddress": "127.0.0.1"
-    },
-    {
-      "id": "aud_1780737289723",
-      "timestamp": "2026-06-06T09:14:49.723Z",
-      "userId": "usr_admin",
-      "userName": "Kurumi Esendi",
-      "userRole": "SUPER_ADMIN",
-      "action": "MFA_VERIFIED",
-      "module": "AUTH",
-      "details": "MFA security token verified for Kurumi Esendi",
-      "ipAddress": "127.0.0.1"
-    },
-    {
-      "id": "aud_1780737283642",
-      "timestamp": "2026-06-06T09:14:43.642Z",
-      "userId": "usr_admin",
-      "userName": "Kurumi Esendi",
-      "userRole": "SUPER_ADMIN",
-      "action": "LOGIN_ATTEMPT",
-      "module": "AUTH",
-      "details": "User Kurumi Esendi authenticated successfully with password.",
-      "ipAddress": "127.0.0.1"
-    },
-    {
-      "id": "aud_1",
-      "timestamp": "2026-06-05T09:00:00Z",
-      "userId": "usr_admin",
-      "userName": "Kurumi Esendi",
-      "userRole": "SUPER_ADMIN",
-      "action": "SYSTEM_INITIALIZATION",
-      "module": "SETTINGS",
-      "details": "Kurumi Esendi Advocates System successfully booted. Cryptographic escrow modules initialized on database.json.",
-      "ipAddress": "192.168.10.10"
-    },
-    {
-      "id": "aud_2",
-      "timestamp": "2026-06-05T10:45:00Z",
-      "userId": "usr_admin",
-      "userName": "Kurumi Esendi",
-      "userRole": "SUPER_ADMIN",
-      "action": "DOCUMENT_APPROVE",
-      "module": "DOCUMENT",
-      "details": "Approved VAT Appeal petition and placed digital stamp of authority for Case KSCA/CIVIL/2026/042.",
-      "ipAddress": "192.168.10.12"
-    }
-  ],
-  "messages": [
-    {
-      "id": "msg_1",
-      "senderId": "usr_advocate",
-      "senderName": "Claire",
-      "senderRole": "LAWYER",
-      "receiverId": "usr_admin",
-      "receiverName": "Kurumi Esendi",
-      "content": "Hi Kurumi, could you review the agricultural import classifications for Amani Agro? KRA is challenging the Category B exemptions.",
-      "timestamp": "2026-06-05T08:15:00Z",
-      "isRead": true
-    },
-    {
-      "id": "msg_2",
-      "senderId": "usr_admin",
-      "senderName": "Kurumi Esendi",
-      "senderRole": "SUPER_ADMIN",
-      "receiverId": "usr_advocate",
-      "receiverName": "Claire",
-      "content": "Reviewed and signed off. Let us finalize the Tax Appeals Tribunal submissions before the June 18 mention.",
-      "timestamp": "2026-06-05T08:30:00Z",
-      "isRead": false
-    }
-  ],
-  "automationRules": [
-    {
-      "id": "rule_1",
-      "trigger": "CASE_CREATED",
-      "category": "LITIGATION",
-      "actions": [
-        {
-          "type": "CREATE_TASK",
-          "role": "LAWYER",
-          "title": "Precedent Research & Statement of Facts",
-          "daysToDue": 5,
-          "description": "Check Kenya Law (eKLR) precedent cases and draft the primary affidavits."
-        },
-        {
-          "type": "CREATE_TASK",
-          "role": "SUPER_ADMIN",
-          "title": "Advocate Strategy & Final Approval",
-          "daysToDue": 8,
-          "description": "Approve final pleadings, strategy, and sign with official chamber seal."
-        },
-        {
-          "type": "CREATE_TASK",
-          "role": "ACCOUNTANT",
-          "title": "Filing Fees & Retainer Ledger",
-          "daysToDue": 10,
-          "description": "Assess judiciary CTS filing fees and prepare client fee ledger."
-        }
-      ]
-    },
-    {
-      "id": "rule_2",
-      "trigger": "CASE_CREATED",
-      "category": "CONVEYANCING",
-      "actions": [
-        {
-          "type": "CREATE_TASK",
-          "role": "LAWYER",
-          "title": "Ardhisasa Search & Sale Agreement (LRA 2012)",
-          "daysToDue": 3,
-          "description": "Conduct official title search (CR12 / Green Card), draft Sale Agreement under LRA (2012), and process LCB Consent (Cap 302)."
-        },
-        {
-          "type": "CREATE_TASK",
-          "role": "SUPER_ADMIN",
-          "title": "Title Execution & Stamp Duty Sign-Off",
-          "daysToDue": 6,
-          "description": "Verify clearances (Rates, Land Rent, CGT) and execute transfer instrument."
-        },
-        {
-          "type": "CREATE_TASK",
-          "role": "ACCOUNTANT",
-          "title": "Generate Advocates Remuneration Order Fee Note",
-          "daysToDue": 1,
-          "description": "Issue Schedule 1 conveyancing fee note and Stamp Duty (Cap 480) assessment."
-        }
-      ]
-    },
-    {
-      "id": "rule_3",
-      "trigger": "CASE_CREATED",
-      "category": "EMPLOYMENT",
-      "actions": [
-        {
-          "type": "CREATE_TASK",
-          "role": "LAWYER",
-          "title": "Section 41 & 45 Employment Act Audit & Claim",
-          "daysToDue": 5,
-          "description": "Review termination notice, show-cause minutes, NSSF/SHIF remittances, and prepare ELRC Memorandum of Claim."
-        },
-        {
-          "type": "CREATE_TASK",
-          "role": "ACCOUNTANT",
-          "title": "Terminal Dues & Compensation Computation",
-          "daysToDue": 3,
-          "description": "Compute unpaid salary, notice pay, accrued leave, and Section 49 compensation figures."
-        }
-      ]
-    },
-    {
-      "id": "rule_4",
-      "trigger": "CASE_CREATED",
-      "category": "FAMILY",
-      "actions": [
-        {
-          "type": "CREATE_TASK",
-          "role": "LAWYER",
-          "title": "Succession / Family Cause Forms & Petition",
-          "daysToDue": 5,
-          "description": "Prepare Form P&A 80, Chief's introductory letter, and Family Division / Cap 160 filings and track 30-day Kenya Gazette window."
-        },
-        {
-          "type": "CREATE_TASK",
-          "role": "SUPER_ADMIN",
-          "title": "Advocate Review of Succession Petition",
-          "daysToDue": 7,
-          "description": "Review beneficiary consents (P&A 38) and asset schedule before registry filing."
-        }
-      ]
-    },
-    {
-      "id": "rule_5",
-      "trigger": "CASE_CREATED",
-      "category": "AGREEMENTS",
-      "actions": [
-        {
-          "type": "CREATE_TASK",
-          "role": "LAWYER",
-          "title": "Contract Vetting under Law of Contract Act (Cap 23)",
-          "daysToDue": 3,
-          "description": "Review execution clauses, governing law (Kenya), NCIA arbitration clause, and statutory attestation."
-        },
-        {
-          "type": "CREATE_TASK",
-          "role": "ACCOUNTANT",
-          "title": "Stamp Duty & Engagement Billing Check",
-          "daysToDue": 5,
-          "description": "Assess nominal/ad valorem stamp duty at iTax and issue retainer fee note."
-        }
-      ]
-    }
-  ],
-  "communications": [],
-  "leaveRequests": [
-    {
-      "id": "leave_1",
-      "userId": "usr_receptionist",
-      "userName": "Yvonne",
-      "userRole": "RECEPTIONIST",
-      "department": "Front Desk & Reception",
-      "leaveType": "SICK",
-      "startDate": "2026-06-01",
-      "endDate": "2026-06-03",
-      "reason": "Dental extraction procedure and medical rest.",
-      "status": "APPROVED",
-      "comments": "Front desk reception coverage coordinated during rest period, approved.",
-      "createdAt": "2026-05-31T08:00:00Z"
-    },
-    {
-      "id": "leave_2",
-      "userId": "usr_advocate",
-      "userName": "Claire",
-      "userRole": "LAWYER",
-      "department": "Legal & Litigation",
-      "leaveType": "ANNUAL",
-      "startDate": "2026-06-15",
-      "endDate": "2026-06-20",
-      "reason": "Family travel leave during judicial recess.",
-      "status": "PENDING",
-      "comments": "",
-      "createdAt": "2026-06-02T10:30:00Z"
-    },
-    {
-      "id": "leave_3",
-      "userId": "usr_accountant",
-      "userName": "Macharia",
-      "userRole": "ACCOUNTANT",
-      "department": "Finance & Accounting",
-      "leaveType": "EMERGENCY",
-      "startDate": "2026-06-08",
-      "endDate": "2026-06-09",
-      "reason": "Family bereavement travel to Eldoret.",
-      "status": "PENDING",
-      "comments": "",
-      "createdAt": "2026-06-05T09:00:00Z"
-    }
-  ],
+  "events": [],
+  "billing": [],
+  "clients": [],
+  "messages": [],
+  "syncLogs": [],
+  "documents": [],
   "firmSettings": {
+    "stamps": [],
     "stampUrl": "",
-    "signatureUrl": "",
     "advocateName": "Kurumi Esendi, Senior Counsel",
-    "stamps": []
-  },
-  "googleCalendarSettings": {
-    "syncEnabled": true,
-    "sharedCalendarId": "primary",
-    "defaultReminderTiming": "30",
-    "syncHearings": true,
-    "syncMeetings": true,
-    "syncTasks": true,
-    "syncLeaves": true,
-    "syncBilling": true
+    "signatureUrl": ""
   },
   "googleTokens": [],
-  "syncLogs": [
-    {
-      "id": "syncl_1794669877707_gjg",
-      "timestamp": "2026-11-14T15:24:37.707Z",
-      "eventType": "CLIENT_MEETING",
-      "itemName": "🤝 CLIENT SCHEDULE: Valid Boardroom Test",
-      "status": "SUCCESS",
-      "details": "Firm synchronization queue active. Synced to offline dashboard. Removed from local cache. (Awaiting staff token authorization for direct bilateral push)",
-      "operatorId": "usr_advocate",
-      "operatorName": "Claire"
+  "leaveRequests": [],
+  "communications": [],
+  "scheduleAlerts": [],
+  "automationRules": [],
+  "clientDocuments": [],
+  "rolePermissions": {
+    "CLERK": {
+      "ai": false,
+      "audit": false,
+      "cases": true,
+      "memos": true,
+      "staff": false,
+      "leaves": true,
+      "billing": false,
+      "clients": true,
+      "calendar": true,
+      "settings": false,
+      "dashboard": true,
+      "documents": true,
+      "messenger": true,
+      "agreements": false,
+      "performance": true
     },
-    {
-      "id": "syncl_1794669877700_329",
-      "timestamp": "2026-11-14T15:24:37.700Z",
-      "eventType": "CLIENT_MEETING",
-      "itemName": "🤝 CLIENT SCHEDULE: Valid Boardroom Test",
-      "status": "SUCCESS",
-      "details": "Firm synchronization queue active. Synced to offline dashboard. Upserted in local cache. (Awaiting staff token authorization for direct bilateral push)",
-      "operatorId": "usr_advocate",
-      "operatorName": "Claire"
+    "CLIENT": {
+      "ai": false,
+      "audit": false,
+      "cases": true,
+      "memos": false,
+      "staff": false,
+      "leaves": false,
+      "billing": true,
+      "clients": false,
+      "calendar": false,
+      "settings": false,
+      "dashboard": true,
+      "documents": false,
+      "messenger": false,
+      "agreements": false,
+      "performance": false
     },
-    {
-      "id": "syncl_1794669383144_ws9",
-      "timestamp": "2026-11-14T15:16:23.144Z",
-      "eventType": "CLIENT_MEETING",
-      "itemName": "🤝 CLIENT SCHEDULE: Shareholders Agreement Review — Digital Moran Agency",
-      "status": "SUCCESS",
-      "details": "Firm synchronization queue active. Synced to offline dashboard. Removed from local cache. (Awaiting staff token authorization for direct bilateral push)",
-      "operatorId": "usr_advocate",
-      "operatorName": "Claire"
+    "LAWYER": {
+      "ai": true,
+      "audit": false,
+      "cases": true,
+      "memos": true,
+      "staff": false,
+      "leaves": true,
+      "billing": false,
+      "clients": true,
+      "calendar": true,
+      "settings": false,
+      "dashboard": true,
+      "documents": true,
+      "messenger": true,
+      "agreements": true,
+      "performance": true
     },
-    {
-      "id": "syncl_1794669383107_opw",
-      "timestamp": "2026-11-14T15:16:23.107Z",
-      "eventType": "CLIENT_MEETING",
-      "itemName": "🤝 CLIENT SCHEDULE: Shareholders Agreement Review — Digital Moran Agency",
-      "status": "SUCCESS",
-      "details": "Firm synchronization queue active. Synced to offline dashboard. Upserted in local cache. (Awaiting staff token authorization for direct bilateral push)",
-      "operatorId": "usr_advocate",
-      "operatorName": "Claire"
+    "ADVOCATE": {
+      "ai": true,
+      "audit": false,
+      "cases": true,
+      "memos": true,
+      "staff": false,
+      "leaves": true,
+      "billing": true,
+      "clients": true,
+      "calendar": true,
+      "settings": false,
+      "dashboard": true,
+      "documents": true,
+      "messenger": true,
+      "agreements": true,
+      "performance": true
     },
-    {
-      "id": "syncl_1794668829583_whf",
-      "timestamp": "2026-11-14T15:07:09.583Z",
-      "eventType": "CLIENT_MEETING",
-      "itemName": "🤝 CLIENT SCHEDULE: Client Review Call — Smoke Test",
-      "status": "SUCCESS",
-      "details": "Firm synchronization queue active. Synced to offline dashboard. Removed from local cache. (Awaiting staff token authorization for direct bilateral push)",
-      "operatorId": "usr_advocate",
-      "operatorName": "Claire"
+    "PARALEGAL": {
+      "ai": true,
+      "audit": false,
+      "cases": true,
+      "memos": true,
+      "staff": false,
+      "leaves": true,
+      "billing": false,
+      "clients": true,
+      "calendar": true,
+      "settings": false,
+      "dashboard": true,
+      "documents": true,
+      "messenger": true,
+      "agreements": true,
+      "performance": true
     },
-    {
-      "id": "syncl_1794668829578_x9k",
-      "timestamp": "2026-11-14T15:07:09.578Z",
-      "eventType": "CLIENT_MEETING",
-      "itemName": "🤝 CLIENT SCHEDULE: Client Review Call — Smoke Test",
-      "status": "SUCCESS",
-      "details": "Firm synchronization queue active. Synced to offline dashboard. Upserted in local cache. (Awaiting staff token authorization for direct bilateral push)",
-      "operatorId": "usr_admin",
-      "operatorName": "Kurumi Esendi"
+    "ACCOUNTANT": {
+      "ai": false,
+      "audit": false,
+      "cases": false,
+      "memos": true,
+      "staff": false,
+      "leaves": true,
+      "billing": true,
+      "clients": true,
+      "calendar": true,
+      "settings": false,
+      "dashboard": true,
+      "documents": true,
+      "messenger": true,
+      "agreements": false,
+      "performance": true
     },
-    {
-      "id": "syncl_1794668829559_nrf",
-      "timestamp": "2026-11-14T15:07:09.559Z",
-      "eventType": "CLIENT_MEETING",
-      "itemName": "🤝 CLIENT SCHEDULE: Client Review Call — Smoke Test",
-      "status": "SUCCESS",
-      "details": "Firm synchronization queue active. Synced to offline dashboard. Upserted in local cache. (Awaiting staff token authorization for direct bilateral push)",
-      "operatorId": "usr_advocate",
-      "operatorName": "Claire"
+    "SUPER_ADMIN": {
+      "ai": true,
+      "audit": true,
+      "cases": true,
+      "memos": true,
+      "staff": true,
+      "leaves": true,
+      "billing": true,
+      "clients": true,
+      "calendar": true,
+      "settings": true,
+      "dashboard": true,
+      "documents": true,
+      "messenger": true,
+      "agreements": true,
+      "performance": true
     },
-    {
-      "id": "syncl_1",
-      "timestamp": "2026-06-06T09:07:49.188Z",
-      "eventType": "SYSTEM_BOOT",
-      "itemName": "Google Calendar Coordination System",
-      "status": "SUCCESS",
-      "details": "Google Calendar synchronization loop successfully established.",
-      "operatorId": "usr_admin",
-      "operatorName": "Kurumi Esendi"
+    "RECEPTIONIST": {
+      "ai": false,
+      "audit": false,
+      "cases": false,
+      "memos": true,
+      "staff": false,
+      "leaves": true,
+      "billing": true,
+      "clients": false,
+      "calendar": true,
+      "settings": false,
+      "dashboard": true,
+      "documents": false,
+      "messenger": true,
+      "agreements": false,
+      "performance": true
+    },
+    "MANAGING_PARTNER": {
+      "ai": true,
+      "audit": true,
+      "cases": true,
+      "memos": true,
+      "staff": false,
+      "leaves": true,
+      "billing": true,
+      "clients": true,
+      "calendar": true,
+      "settings": true,
+      "dashboard": true,
+      "documents": true,
+      "messenger": true,
+      "agreements": true,
+      "performance": true
     }
-  ],
-  "clients": [
-    {
-      "id": "cli_digital_moran",
-      "name": "Digital Moran Agency",
-      "clientType": "CORPORATE",
-      "registrationOrIdNumber": "PVT-2023-88412",
-      "kraPin": "P051948271K",
-      "contactPerson": "Brian Lemayian (Managing Director)",
-      "email": "legal@digitalmoran.co.ke",
-      "phone": "+254 722 418900",
-      "physicalAddress": "Westlands Commercial Centre, 4th Floor, Nairobi",
-      "notes": "Corporate retainers, IP & branding contracts, and Nairobi land/office lease conveyancing.",
-      "createdAt": "2026-04-10T09:00:00Z"
-    },
-    {
-      "id": "cli_amani_agro",
-      "name": "Amani Agro Ltd",
-      "clientType": "CORPORATE",
-      "registrationOrIdNumber": "CPR/2018/310492",
-      "kraPin": "P051442019M",
-      "contactPerson": "Director — Amani Agro Ltd",
-      "email": "client@amanianagroltd.com",
-      "phone": "+254 700 999888",
-      "physicalAddress": "Industrial Area, Enterprise Road, Nairobi",
-      "notes": "Active VAT agricultural inputs appeal and corporate compliance.",
-      "createdAt": "2026-03-10T09:00:00Z"
-    },
-    {
-      "id": "cli_kengen_solutions",
-      "name": "KenGen Energy Solutions",
-      "clientType": "CORPORATE",
-      "registrationOrIdNumber": "C.149208",
-      "kraPin": "P051109382R",
-      "contactPerson": "Legal & Lands Secretariat",
-      "email": "lands@kengensolutions.co.ke",
-      "phone": "+254 711 552100",
-      "physicalAddress": "Stima Plaza, Kolobot Road, Parklands, Nairobi",
-      "notes": "Geothermal buffer zone conveyancing and commercial lease instruments.",
-      "createdAt": "2026-04-05T08:00:00Z"
-    },
-    {
-      "id": "cli_beatrice_mutiso",
-      "name": "Beatrice Mutiso",
-      "clientType": "INDIVIDUAL",
-      "registrationOrIdNumber": "ID-22849104",
-      "kraPin": "A004918273L",
-      "contactPerson": "Beatrice Mutiso",
-      "email": "b.mutiso@gmail.com",
-      "phone": "+254 721 630411",
-      "physicalAddress": "Syokimau, Machakos County",
-      "notes": "Succession & Family Division estate administration (Cap 160).",
-      "createdAt": "2026-05-28T09:00:00Z"
-    }
-  ],
-  "clientDocuments": [
-    {
-      "id": "cdoc_1",
-      "clientId": "cli_digital_moran",
-      "clientName": "Digital Moran Agency",
-      "title": "Certificate of Incorporation — Digital Moran Agency Ltd",
-      "docType": "REGISTRATION_CERTIFICATE",
-      "referenceNumber": "PVT-2023-88412",
-      "fileName": "DigitalMoran_Certificate_of_Incorporation.pdf",
-      "fileType": "application/pdf",
-      "size": 1240500,
-      "notes": "Certified copy issued by Registrar of Companies (BRS eCitizen).",
-      "uploadedBy": "usr_admin",
-      "uploadedByName": "Kurumi Esendi",
-      "uploadedAt": "2026-05-02T10:15:00Z"
-    },
-    {
-      "id": "cdoc_2",
-      "clientId": "cli_digital_moran",
-      "clientName": "Digital Moran Agency",
-      "title": "Director National ID — Brian Lemayian",
-      "docType": "NATIONAL_ID",
-      "referenceNumber": "29481033",
-      "fileName": "Brian_Lemayian_National_ID.pdf",
-      "fileType": "application/pdf",
-      "size": 482100,
-      "notes": "Verified KYC identity card for company signatory.",
-      "uploadedBy": "usr_advocate",
-      "uploadedByName": "Claire",
-      "uploadedAt": "2026-05-02T10:25:00Z"
-    },
-    {
-      "id": "cdoc_3",
-      "clientId": "cli_digital_moran",
-      "clientName": "Digital Moran Agency",
-      "title": "Title Deed — Kajiado/Kaputiei-North/48192",
-      "docType": "TITLE_DEED",
-      "referenceNumber": "KJD/KAPUTIEI-NORTH/48192",
-      "fileName": "DigitalMoran_TitleDeed_Kajiado48192.pdf",
-      "fileType": "application/pdf",
-      "size": 3120400,
-      "notes": "Original freehold title deed deposited for charge/conveyancing verification.",
-      "uploadedBy": "usr_admin",
-      "uploadedByName": "Kurumi Esendi",
-      "uploadedAt": "2026-05-14T14:20:00Z"
-    },
-    {
-      "id": "cdoc_4",
-      "clientId": "cli_amani_agro",
-      "clientName": "Amani Agro Ltd",
-      "title": "KRA Tax Compliance & PIN Certificate",
-      "docType": "KRA_PIN",
-      "referenceNumber": "P051442019M",
-      "fileName": "AmaniAgro_KRA_PIN_Cert.pdf",
-      "fileType": "application/pdf",
-      "size": 615000,
-      "notes": "iTax PIN & active TCC for Tax Appeals Tribunal matter.",
-      "uploadedBy": "usr_accountant",
-      "uploadedByName": "Macharia",
-      "uploadedAt": "2026-03-11T09:30:00Z"
-    },
-    {
-      "id": "cdoc_5",
-      "clientId": "cli_kengen_solutions",
-      "clientName": "KenGen Energy Solutions",
-      "title": "Official CR12 & Board Resolution",
-      "docType": "CR12",
-      "referenceNumber": "CR12-2026-09142",
-      "fileName": "KenGen_CR12_2026.pdf",
-      "fileType": "application/pdf",
-      "size": 940200,
-      "notes": "Current shareholding & directors confirmation from BRS.",
-      "uploadedBy": "usr_advocate",
-      "uploadedByName": "Claire",
-      "uploadedAt": "2026-04-06T12:10:00Z"
-    },
-    {
-      "id": "cdoc_6",
-      "clientId": "cli_beatrice_mutiso",
-      "clientName": "Beatrice Mutiso",
-      "title": "Petitioner National ID & Title Copy (Machakos/881)",
-      "docType": "TITLE_DEED",
-      "referenceNumber": "MKS/SYOKIMAU/881",
-      "fileName": "Mutiso_Estate_Title_And_ID.pdf",
-      "fileType": "application/pdf",
-      "size": 1850000,
-      "notes": "Deposited for Succession Cause Form P&A 80 filing.",
-      "uploadedBy": "usr_advocate",
-      "uploadedByName": "Claire",
-      "uploadedAt": "2026-05-28T11:00:00Z"
-    }
-  ],
+  },
+  "signatureRequests": [],
   "emailNotifications": [],
-  "scheduleAlerts": []
+  "googleCalendarSettings": {
+    "syncTasks": true,
+    "syncLeaves": true,
+    "syncBilling": true,
+    "syncEnabled": true,
+    "syncHearings": true,
+    "syncMeetings": true,
+    "sharedCalendarId": "primary",
+    "defaultReminderTiming": "30"
+  }
 }
